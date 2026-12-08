@@ -1,41 +1,42 @@
-# tasks desktop
+# tasks desktop — Windows client of the task planner
 
-Десктоп-клиент задач под Windows 10/11: Wails v2 (WebView2) + React 18 + TypeScript + Tailwind CSS. Тонкий клиент REST API бэкенда (`http://localhost:8081`), витрина проекта в стиле «голубой гошный» (палитра gopher blue `#00ADD8`).
+Desktop client for Windows 10/11 built with Wails v2 (WebView2), React 18, TypeScript and Tailwind CSS. A thin client of the backend REST API (`http://localhost:8081`) in the gopher blue palette (`#00ADD8`).
 
-## Возможности
+## Features
 
-- **Календарь**: месяц / неделя / день, навигация и «Сегодня». День — вертикальная шкала 06:00–24:00: якорные задачи позиционируются по `start_time_minutes` с высотой по длительности, гибкие — списком сверху; линия текущего времени.
-- Отметки прямо с календаря: ✓ выполнено, ✕ осознанный пропуск; missed и просроченные pending подсвечены красным; кнопка «Перенести невыполненные» сдвигает цепочки всех просроченных задач (reschedule-missed по каждой).
-- **Задачи**: многоуровневое дерево тем (parent_id) с задачами внутри и группой «Без темы»; форма со всеми видами повторений — once, daily, будни, выходные, дни недели, каждые N дней/недель, monthly (с днём месяца), spaced repetition с 4 пресетами из планера (базовый, Ebbinghaus, интенсив, Anki) и своим массивом интервалов; тема, приоритет 0–9, дедлайн (для once), весь день. Время у задачи одно из двух: фиксированное время непрерывного события (созвон, зал) с длительностью ИЛИ трудозатраты `effort_minutes` (пересчёт в помидоры показывается в форме и списке); флаг «Помидоры» (`requires_pomodoro`).
-- **Темы**: справочник с описанием, архивирование, удаление.
+- **Calendar**: month, week and day views with navigation and "Today". The day view is a vertical scale 06:00–24:00: anchored tasks are placed by `start_time_minutes` with a height by duration, flexible ones are listed on top, and a line marks the current time.
+- Marks right on the calendar: ✓ done, ✕ deliberately skipped; missed and overdue pending occurrences are highlighted in red; "Reschedule missed" shifts the chains of all overdue tasks (reschedule-missed for each).
+- **Tasks**: a multi-level topic tree (parent_id) with tasks inside and a "No topic" group; a form with every recurrence kind — once, daily, weekdays, weekends, days of week, every N days or weeks, monthly (with a day of month), spaced repetition with four planner presets (basic, Ebbinghaus, intensive, Anki) or custom intervals; topic, priority 0–9, deadline (for once), all day. A task has either a fixed time of a continuous event with a duration or an effort in `effort_minutes` (shown in pomodoros in the form and the list), and the "Pomodoros" flag (`requires_pomodoro`).
+- **Topics**: a reference list with descriptions, archiving and deletion.
+- **Backend availability**: the indicator polls the backend every 15 seconds while it is up and every 4 seconds while it is down; when it comes back the calendar reloads by itself, so the app can start before the backend or the tunnel to it.
 
-## Структура
+## Structure
 
 ```
-main.go               окно Wails, embed frontend/dist
-app.go                биндинг GetBackendURL (env TASKS_API_URL)
-wails.json            конфиг Wails CLI
+main.go               Wails window, embedded frontend/dist
+app.go                GetBackendURL binding (env TASKS_API_URL)
+wails.json            Wails CLI config and version info
 frontend/
-├── src/App.tsx       каркас: сайдбар + вьюхи + индикатор доступности бэкенда
-├── src/api.ts        REST-клиент (fetch, ApiError)
-├── src/types.ts      типы модели данных
-├── src/lib/          dates (ISO-даты, сетка месяца), recurrence (лейблы, SR-пресеты)
-└── src/components/   CalendarView (месяц/неделя/день), TaskForm, TasksView,
+├── src/App.tsx       layout: sidebar, views, backend availability indicator
+├── src/api.ts        REST client (fetch, ApiError)
+├── src/types.ts      data model types
+├── src/lib/          dates (ISO dates, month grid), recurrence (labels, SR presets)
+└── src/components/   CalendarView (month, week, day), TaskForm, TasksView,
                       TopicsView, OccurrenceChip
 ```
 
-## Запуск
+## Getting started
 
-Нужен запущенный бэкенд (см. [../backend/README.md](../backend/README.md)).
+A running backend is needed (see [../backend/README.md](../backend/README.md)).
 
 ```powershell
-& "$env:USERPROFILE\go\bin\wails.exe" dev     # горячая разработка
-& "$env:USERPROFILE\go\bin\wails.exe" build   # сборка → build\bin\tasks-desktop.exe
+& "$env:USERPROFILE\go\bin\wails.exe" dev     # hot reload
+& "$env:USERPROFILE\go\bin\wails.exe" build   # build → build\bin\tasks-desktop.exe
 ```
 
-Если Wails CLI не установлен: `go install github.com/wailsapp/wails/v2/cmd/wails@latest`.
+Without the Wails CLI: `go install github.com/wailsapp/wails/v2/cmd/wails@latest`.
 
-Только фронтенд в браузере (без WebView2):
+Frontend only, in a browser without WebView2:
 
 ```powershell
 cd frontend
@@ -43,6 +44,8 @@ npm install
 npm run dev
 ```
 
-## Конфигурация
+Install as a Windows app with `infra/windows/install-desktop-apps.ps1` from the ecosystem meta repository: it copies the exe to `%LOCALAPPDATA%\Programs\Activization\tasks-desktop` and adds a Start menu shortcut, an entry in Installed apps and a startup entry. Rerun it after every build to update; `-Uninstall` removes everything.
 
-`TASKS_API_URL` — адрес бэкенда (default `http://localhost:8081`); читается Go-частью и отдаётся фронтенду через биндинг `GetBackendURL`.
+## Configuration
+
+`TASKS_API_URL` — backend address (`http://localhost:8081` by default); read by the Go side and passed to the frontend through the `GetBackendURL` binding.

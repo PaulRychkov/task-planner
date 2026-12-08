@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { CalendarDays, ListTodo, Tags, BarChart3, CircleAlert, RefreshCw } from 'lucide-react'
 import { api } from './api'
 import type { Task, Topic } from './types'
@@ -23,6 +23,8 @@ export default function App() {
   const [topics, setTopics] = useState<Topic[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
   const [online, setOnline] = useState(true)
+  const [connection, setConnection] = useState(0)
+  const wasOnline = useRef(true)
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
@@ -41,6 +43,9 @@ export default function App() {
 
   useEffect(() => {
     void reload()
+  }, [reload])
+
+  useEffect(() => {
     const timer = setInterval(() => {
       void api.health().then((ok) => {
         setOnline((prev) => {
@@ -50,9 +55,16 @@ export default function App() {
           return ok
         })
       })
-    }, 15000)
+    }, online ? 15000 : 4000)
     return () => clearInterval(timer)
-  }, [reload])
+  }, [reload, online])
+
+  useEffect(() => {
+    if (online && !wasOnline.current) {
+      setConnection((n) => n + 1)
+    }
+    wasOnline.current = online
+  }, [online])
 
   return (
     <div className="flex h-screen overflow-hidden pt-[env(safe-area-inset-top)]">
@@ -97,7 +109,7 @@ export default function App() {
           </div>
         )}
         {error && <div className="m-6 card p-4 text-sm text-danger border-danger/30">{error}</div>}
-        {view === 'calendar' && <CalendarView onDataChanged={reload} />}
+        {view === 'calendar' && <CalendarView key={connection} onDataChanged={reload} />}
         {view === 'tasks' && <TasksView tasks={tasks} topics={topics} onDataChanged={reload} />}
         {view === 'topics' && <TopicsView topics={topics} onDataChanged={reload} />}
         {view === 'stats' && <StatsView tasks={tasks} topics={topics} />}

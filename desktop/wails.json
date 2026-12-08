@@ -8,5 +8,12 @@
   "frontend:dev:serverUrl": "auto",
   "author": {
     "name": "Pavel"
+  },
+  "info": {
+    "companyName": "activization",
+    "productName": "Задачи",
+    "productVersion": "1.1.0",
+    "copyright": "MIT",
+    "comments": "Task planner of the activization ecosystem"
   }
 }
