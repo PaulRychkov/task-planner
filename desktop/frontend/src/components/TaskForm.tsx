@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { X } from 'lucide-react'
 import { api } from '../api'
-import type { RecurrenceKind, Task, TaskInput, Topic } from '../types'
+import type { ActivityKind, MeasuredBy, RecurrenceKind, Task, TaskInput, Topic } from '../types'
 import { todayISO, timeToMinutes, minutesToTime, WEEKDAYS_SHORT } from '../lib/dates'
 import { DURATIONS, KIND_LABELS, KIND_ORDER, paramsRequired, SR_PRESETS, START_TIMES } from '../lib/recurrence'
 import { MIN_PRIORITY, PRIORITY_LEVELS, priorityWeightPercent } from '../lib/priority'
@@ -12,6 +12,17 @@ interface Props {
   onClose: () => void
   onSaved: () => Promise<void> | void
 }
+
+const ACTIVITY_KINDS: { value: ActivityKind; label: string }[] = [
+  { value: 'useful', label: 'Полезное' },
+  { value: 'unplanned', label: 'Нужное, но не работа (дорога, сборы)' },
+  { value: 'rest', label: 'Отдых' },
+]
+
+const MEASURES: { value: MeasuredBy; label: string }[] = [
+  { value: '', label: 'По плану' },
+  { value: 'workout', label: 'Тренировкой с браслета' },
+]
 
 function presetIndexFor(intervals: number[] | undefined): number {
   if (!intervals) return 0
@@ -46,6 +57,9 @@ export default function TaskForm({ task, topics, onClose, onSaved }: Props) {
   const [allDay, setAllDay] = useState(task?.all_day ?? false)
   const [effort, setEffort] = useState(task?.effort_minutes != null ? String(task.effort_minutes) : '')
   const [requiresPomodoro, setRequiresPomodoro] = useState(task?.requires_pomodoro ?? true)
+  const [activityKind, setActivityKind] = useState<ActivityKind>(task?.activity_kind || 'useful')
+  const [confirmStart, setConfirmStart] = useState(task?.confirm_start ?? false)
+  const [measuredBy, setMeasuredBy] = useState<MeasuredBy>(task?.measured_by ?? '')
   const [priority, setPriority] = useState(Math.max(MIN_PRIORITY, task?.priority ?? MIN_PRIORITY))
   const [isActive, setIsActive] = useState(task?.is_active ?? true)
   const [error, setError] = useState<string | null>(null)
@@ -78,6 +92,9 @@ export default function TaskForm({ task, topics, onClose, onSaved }: Props) {
       effort_minutes: !startTime && effort ? Number(effort) : null,
       all_day: allDay,
       requires_pomodoro: requiresPomodoro,
+      activity_kind: activityKind,
+      confirm_start: startTime ? confirmStart : false,
+      measured_by: startTime ? measuredBy : '',
       priority,
       is_active: isActive,
     }
@@ -272,6 +289,42 @@ export default function TaskForm({ task, topics, onClose, onSaved }: Props) {
                 <option key={p} value={p}>{p} — {priorityWeightPercent(p)}%</option>
               ))}
             </select>
+          </div>
+
+          <div>
+            <label className="label">Как считается время</label>
+            <select className="input" value={activityKind} onChange={(e) => setActivityKind(e.target.value as ActivityKind)}>
+              {ACTIVITY_KINDS.map((k) => (
+                <option key={k.value} value={k.value}>{k.label}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="label">Фактическое время</label>
+            <select
+              className="input"
+              value={startTime ? measuredBy : ''}
+              disabled={!startTime}
+              onChange={(e) => setMeasuredBy(e.target.value as MeasuredBy)}
+            >
+              {MEASURES.map((m) => (
+                <option key={m.value} value={m.value}>{m.label}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-end gap-5 pb-2">
+            <label className={'flex items-center gap-2 text-sm ' + (startTime ? 'cursor-pointer' : 'opacity-50')} title="Бот спросит «Начал?» с кнопками Да/Нет: событие может случиться в любое время">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-primary"
+                checked={!!startTime && confirmStart}
+                disabled={!startTime}
+                onChange={(e) => setConfirmStart(e.target.checked)}
+              />
+              Спрашивать о начале
+            </label>
           </div>
 
           <div className="flex items-end gap-5 pb-2">

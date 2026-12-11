@@ -95,6 +95,8 @@ CRUD `/topics`, `/tasks`; `GET /occurrences?from&to&status&task_id`; `POST /occu
 
 MCP (streamable HTTP `/mcp`): `list_tasks`, `create_task` (плоские поля повторений + `effort_minutes`, `requires_pomodoro`, `topic`/`parent_topic`), `complete_occurrence`, `skip_occurrence`, `list_due`, `get_day_plan`, `commit_day_plan`, `reschedule_missed`, `create_topic` (с родителем — дерево тем), `list_topics`.
 
+Event fields of a task: `activity_kind` says how its time counts in the activity log (`useful`, the default; `unplanned` for needed time that is not work, such as the road; `rest`), `confirm_start` makes the bot ask yes/no whether a fixed-time event has really started, because it may happen at any time, and `measured_by` (`workout` or empty) says that the real start and end of the event come from workouts recorded by the band. `confirm_start` and `measured_by` need `start_time_minutes`, are cleared when the time is removed, and `create_task` in MCP takes all three.
+
 Подробности — в [backend/README.md](backend/README.md) и `docs/contracts.md` экосистемы. Модель данных — `docs/data-model.md`.
 
 ## Тесты

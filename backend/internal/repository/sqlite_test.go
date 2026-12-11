@@ -91,6 +91,29 @@ func TestSQLiteRequiresPomodoroPersisted(t *testing.T) {
 	}
 }
 
+func TestSQLiteEventFieldsPersisted(t *testing.T) {
+	env := newSQLite(t)
+	ctx := context.Background()
+	start, dur := 400, 30
+	rest := models.ActivityRest
+	workout := models.MeasuredByWorkout
+	created, err := env.tasks.Create(ctx, service.TaskInput{
+		Title: "event", RecurrenceKind: models.RecurrenceDaily,
+		StartTimeMinutes: &start, EstimatedDurationMinutes: &dur,
+		ActivityKind: &rest, ConfirmStart: boolPtr(true), MeasuredBy: &workout,
+	})
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	loaded, err := env.tasks.Get(ctx, created.ID)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if loaded.ActivityKind != rest || !loaded.ConfirmStart || loaded.MeasuredBy != workout {
+		t.Fatalf("event fields lost in SQLite: %+v", loaded)
+	}
+}
+
 func TestSQLiteConcurrentWritesDoNotFailWithBusy(t *testing.T) {
 	env := newSQLite(t)
 	ctx := context.Background()

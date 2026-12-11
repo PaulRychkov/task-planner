@@ -45,6 +45,9 @@ type createTaskInput struct {
 	Priority                 int    `json:"priority,omitempty" jsonschema:"1..9, 1 = highest; omit for no priority (0 cannot be set via MCP)"`
 	AllDay                   bool   `json:"all_day,omitempty"`
 	RequiresPomodoro         *bool  `json:"requires_pomodoro,omitempty" jsonschema:"whether the task needs pomodoro focus sessions; false for events like gym or meetings, default true"`
+	ActivityKind             string `json:"activity_kind,omitempty" jsonschema:"how the time of this task counts: useful (default), unplanned (needed but not work, e.g. the road) or rest"`
+	ConfirmStart             bool   `json:"confirm_start,omitempty" jsonschema:"fixed-time events only: the bot asks yes/no whether the event has actually started, since it may happen at any time"`
+	MeasuredBy               string `json:"measured_by,omitempty" jsonschema:"fixed-time events only: workout = the real start and end come from workouts recorded by the band; empty = not measured"`
 }
 
 type createTopicInput struct {
@@ -229,6 +232,18 @@ func (h *Handler) mcpCreateTask(ctx context.Context, _ *mcp.CallToolRequest, in 
 		input.EffortMinutes = &v
 	}
 	input.RequiresPomodoro = in.RequiresPomodoro
+	if in.ActivityKind != "" {
+		v := models.ActivityKind(in.ActivityKind)
+		input.ActivityKind = &v
+	}
+	if in.ConfirmStart {
+		v := true
+		input.ConfirmStart = &v
+	}
+	if in.MeasuredBy != "" {
+		v := models.MeasuredBy(in.MeasuredBy)
+		input.MeasuredBy = &v
+	}
 	if in.Priority > 0 {
 		v := in.Priority
 		input.Priority = &v

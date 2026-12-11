@@ -26,6 +26,9 @@ type TaskInput struct {
 	EffortMinutes            *int                     `json:"effort_minutes"`
 	AllDay                   *bool                    `json:"all_day"`
 	RequiresPomodoro         *bool                    `json:"requires_pomodoro"`
+	ActivityKind             *models.ActivityKind     `json:"activity_kind"`
+	ConfirmStart             *bool                    `json:"confirm_start"`
+	MeasuredBy               *models.MeasuredBy       `json:"measured_by"`
 	Reschedulable            *bool                    `json:"reschedulable"`
 	Priority                 *int                     `json:"priority"`
 	Progress                 *models.TaskProgress     `json:"progress"`
@@ -112,7 +115,32 @@ func (s *TaskService) validateInput(in TaskInput) error {
 	if in.Progress != nil && !in.Progress.Valid() {
 		return invalid(fmt.Sprintf("unknown progress %q", *in.Progress))
 	}
+	if in.ActivityKind != nil && !in.ActivityKind.Valid() {
+		return invalid(fmt.Sprintf("unknown activity_kind %q: use useful, unplanned or rest", *in.ActivityKind))
+	}
+	if in.MeasuredBy != nil && !in.MeasuredBy.Valid() {
+		return invalid(fmt.Sprintf("unknown measured_by %q: use workout or leave empty", *in.MeasuredBy))
+	}
+	if in.StartTimeMinutes == nil && ((in.ConfirmStart != nil && *in.ConfirmStart) || (in.MeasuredBy != nil && *in.MeasuredBy != models.MeasuredByNothing)) {
+		return invalid("confirm_start and measured_by belong to fixed-time events: set start_time_minutes")
+	}
 	return nil
+}
+
+func applyEventFields(task *models.Task, in TaskInput) {
+	if in.ActivityKind != nil {
+		task.ActivityKind = *in.ActivityKind
+	}
+	if in.ConfirmStart != nil {
+		task.ConfirmStart = *in.ConfirmStart
+	}
+	if in.MeasuredBy != nil {
+		task.MeasuredBy = *in.MeasuredBy
+	}
+	if task.StartTimeMinutes == nil {
+		task.ConfirmStart = false
+		task.MeasuredBy = models.MeasuredByNothing
+	}
 }
 
 func (s *TaskService) Create(ctx context.Context, in TaskInput) (*models.Task, error) {
@@ -136,8 +164,10 @@ func (s *TaskService) Create(ctx context.Context, in TaskInput) (*models.Task, e
 		Progress:                 models.ProgressNeedsAction,
 		IsActive:                 true,
 		RequiresPomodoro:         true,
+		ActivityKind:             models.ActivityUseful,
 		Reschedulable:            in.RecurrenceKind == models.RecurrenceOnce || in.RecurrenceKind == models.RecurrenceSpacedRepetition,
 	}
+	applyEventFields(task, in)
 	if in.StartDate != nil {
 		task.StartDate = *in.StartDate
 	}
@@ -230,6 +260,7 @@ func (s *TaskService) Update(ctx context.Context, id uuid.UUID, in TaskInput) (*
 		if in.Progress != nil {
 			task.Progress = *in.Progress
 		}
+		applyEventFields(task, in)
 
 		if task.TopicID != nil {
 			if _, err := tx.Topics().Get(ctx, *task.TopicID); err != nil {

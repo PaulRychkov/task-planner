@@ -46,11 +46,18 @@ export interface Task {
   effort_minutes: number | null
   all_day: boolean
   requires_pomodoro: boolean
+  activity_kind: ActivityKind | ''
+  confirm_start: boolean
+  measured_by: MeasuredBy
   priority: number
   progress: TaskProgress
   is_active: boolean
   topic?: Topic | null
 }
+
+export type ActivityKind = 'useful' | 'unplanned' | 'rest'
+
+export type MeasuredBy = '' | 'workout'
 
 export interface Occurrence {
   id: string
@@ -77,6 +84,9 @@ export interface TaskInput {
   effort_minutes?: number | null
   all_day?: boolean
   requires_pomodoro?: boolean
+  activity_kind?: ActivityKind
+  confirm_start?: boolean
+  measured_by?: MeasuredBy
   priority?: number
   is_active?: boolean
 }

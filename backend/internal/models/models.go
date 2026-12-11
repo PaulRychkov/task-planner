@@ -41,6 +41,44 @@ func (k RecurrenceKind) RequiresParams() bool {
 	return true
 }
 
+type ActivityKind string
+
+const (
+	ActivityUseful    ActivityKind = "useful"
+	ActivityUnplanned ActivityKind = "unplanned"
+	ActivityRest      ActivityKind = "rest"
+)
+
+func (k ActivityKind) Valid() bool {
+	switch k {
+	case ActivityUseful, ActivityUnplanned, ActivityRest:
+		return true
+	}
+	return false
+}
+
+func (k ActivityKind) Effective() ActivityKind {
+	if k == "" {
+		return ActivityUseful
+	}
+	return k
+}
+
+type MeasuredBy string
+
+const (
+	MeasuredByNothing MeasuredBy = ""
+	MeasuredByWorkout MeasuredBy = "workout"
+)
+
+func (m MeasuredBy) Valid() bool {
+	switch m {
+	case MeasuredByNothing, MeasuredByWorkout:
+		return true
+	}
+	return false
+}
+
 type TaskProgress string
 
 const (
@@ -192,6 +230,9 @@ type Task struct {
 	EffortMinutes            *int              `json:"effort_minutes"`
 	AllDay                   bool              `json:"all_day"`
 	RequiresPomodoro         bool              `gorm:"not null" json:"requires_pomodoro"`
+	ActivityKind             ActivityKind      `gorm:"not null" json:"activity_kind"`
+	ConfirmStart             bool              `gorm:"not null" json:"confirm_start"`
+	MeasuredBy               MeasuredBy        `gorm:"not null" json:"measured_by"`
 	Reschedulable            bool              `gorm:"not null;default:false" json:"reschedulable"`
 	Priority                 int               `json:"priority"`
 	Progress                 TaskProgress      `json:"progress"`
