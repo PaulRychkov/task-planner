@@ -1,37 +1,44 @@
 package dev.rychkov.tasks
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
+import android.os.Process
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Toast
+import android.window.OnBackInvokedDispatcher
 import mobile.Mobile
+import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
 
     private lateinit var web: WebView
 
+    @Volatile
+    private var loading = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        startServer()
-        actionBar?.hide()
+        requestNotificationsIfNeeded()
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.textZoom = 100
-            webViewClient = WebViewClient()
+            webViewClient = Page()
             webChromeClient = WebChromeClient()
             addJavascriptInterface(JsHost(), "AndroidHost")
-            loadUrl(Mobile.baseURL())
         }
         val root = FrameLayout(this).apply { fitsSystemWindows = true }
         root.addView(
@@ -42,51 +49,119 @@ class MainActivity : Activity() {
             ),
         )
         setContentView(root)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { close() }
+        }
+        loadWhenReady()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (Lifecycle.mode(this) == RunMode.ON && Core.serviceRunning) return
+        Lifecycle.turnOn(applicationContext)
+        loadWhenReady()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        thread { Mobile.syncSoon() }
+        send("app-resumed")
+    }
+
+    override fun onDestroy() {
+        web.destroy()
+        super.onDestroy()
+    }
+
+    @Deprecated("Android до 13 сообщает о кнопке «Назад» только так")
+    override fun onBackPressed() = close()
+
+    private fun close() {
+        if (Lifecycle.selfRestore(this)) moveTaskToBack(true) else send("app-ask-close")
+    }
+
+    private fun send(event: String) = web.evaluateJavascript("window.dispatchEvent(new Event('$event'))", null)
+
+    private fun loadWhenReady() {
+        if (loading) return
+        loading = true
+        thread {
+            var told = ""
+            while (!isDestroyed && !Core.healthy()) {
+                val error = Core.start(applicationContext)
+                if (error.isNotEmpty() && error != told) {
+                    told = error
+                    runOnUiThread { Toast.makeText(this, error, Toast.LENGTH_LONG).show() }
+                }
+                Thread.sleep(300)
+            }
+            loading = false
+            runOnUiThread { if (!isDestroyed) web.loadUrl(Mobile.baseURL()) }
+        }
+    }
+
+    private inner class Page : WebViewClient() {
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (request.isForMainFrame) loadWhenReady()
+        }
+
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            recreate()
+            return true
+        }
     }
 
     inner class JsHost {
         @JavascriptInterface
-        fun openSync() {
-            runOnUiThread { showSyncDialog() }
+        fun openSync() = runOnUiThread { showSettingsDialog() }
+
+        @JavascriptInterface
+        fun selfRestore(): Boolean = Lifecycle.selfRestore(this@MainActivity)
+
+        @JavascriptInterface
+        fun setSelfRestore(on: Boolean) = Lifecycle.setSelfRestore(this@MainActivity, on)
+
+        @JavascriptInterface
+        fun closeApp() = runOnUiThread { moveTaskToBack(true) }
+
+        @JavascriptInterface
+        fun turnOff() {
+            Lifecycle.turnOff(applicationContext)
+            runOnUiThread { finishAndRemoveTask() }
         }
+
+        @JavascriptInterface
+        fun exitApp() {
+            Lifecycle.exit(applicationContext) { Process.killProcess(Process.myPid()) }
+            runOnUiThread { finishAndRemoveTask() }
+        }
+
+        @JavascriptInterface
+        fun checks(): String = Checks.json(this@MainActivity)
+
+        @JavascriptInterface
+        fun openCheck(id: String) = runOnUiThread { fix(id) }
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(0, MENU_SYNC, 0, getString(R.string.menu_sync))
-        return true
+    private fun fix(id: String) {
+        if (id == "sync") {
+            showSettingsDialog()
+            return
+        }
+        val first = Checks.intents(this, id).firstOrNull { runCatching { startActivity(it) }.isSuccess }
+        if (first == null) Toast.makeText(this, R.string.settings_unavailable, Toast.LENGTH_LONG).show()
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == MENU_SYNC) {
-            showSyncDialog()
-            return true
-        }
-        return super.onOptionsItemSelected(item)
+    private fun requestNotificationsIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
     }
 
-    private fun prefs() = getSharedPreferences("sync", Context.MODE_PRIVATE)
-
-    private fun startServer() {
-        ServerService.launch(this)
-        val err = Mobile.start(
-            filesDir.absolutePath,
-            prefs().getString("url", "") ?: "",
-            prefs().getString("token", "") ?: "",
-        )
-        if (err.isNotEmpty()) {
-            Toast.makeText(this, err, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    private fun showSyncDialog() {
-        val urlInput = EditText(this).apply {
-            hint = getString(R.string.sync_url_hint)
-            setText(prefs().getString("url", ""))
-        }
-        val tokenInput = EditText(this).apply {
-            hint = getString(R.string.sync_token_hint)
-            setText(prefs().getString("token", ""))
-        }
+    private fun showSettingsDialog() {
+        val server = Core.server(this)
+        val urlInput = field(R.string.sync_url_hint, server.url)
+        val tokenInput = field(R.string.sync_token_hint, server.token)
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 24, 48, 0)
@@ -94,22 +169,25 @@ class MainActivity : Activity() {
             addView(tokenInput)
         }
         AlertDialog.Builder(this)
-            .setTitle(getString(R.string.menu_sync))
+            .setTitle(R.string.menu_sync)
             .setView(box)
-            .setPositiveButton(getString(R.string.sync_save)) { _, _ ->
-                prefs().edit()
-                    .putString("url", urlInput.text.toString().trim().trimEnd('/'))
-                    .putString("token", tokenInput.text.toString().trim())
-                    .apply()
-                Mobile.stop()
-                startServer()
-                web.reload()
+            .setPositiveButton(R.string.sync_save) { _, _ ->
+                Core.setServer(this, Core.Server(urlInput.text.toString(), tokenInput.text.toString()))
+                thread {
+                    Core.restart(applicationContext)
+                    loadWhenReady()
+                }
             }
-            .setNegativeButton(getString(R.string.sync_cancel), null)
+            .setNegativeButton(R.string.sync_cancel, null)
             .show()
     }
 
+    private fun field(hint: Int, value: String) = EditText(this).apply {
+        setHint(hint)
+        setText(value)
+    }
+
     private companion object {
-        const val MENU_SYNC = 1
+        const val REQ_NOTIFICATIONS = 100
     }
 }

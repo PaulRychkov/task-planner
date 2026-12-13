@@ -1,39 +1,48 @@
-# tasks — приложение задач
+# tasks — task planner of the activization ecosystem
 
-Приложение задач под Windows: headless-бэкенд на Go + десктоп-клиент на Wails. Любые задачи — от «убраться дома» до цепочек закрепления знаний (spaced repetition). Часть экосистемы activization: владеет данными о задачах, публикует события в Kafka для бота, отдаёт ICS-фид для внешних календарей.
+Task planner for Windows and Android: a headless Go service owns the tasks, a Wails desktop client and an Android app show the same React UI. It holds any task, from a one-off errand to a spaced-repetition chain, publishes events to Kafka for the motivation bot and serves an ICS feed for external calendars. The model grew out of a planner in Google Sheets: [planer.md](planer.md).
 
-Прототип и источник идей модели — планер в Google Таблицах: [planer.md](planer.md) (темы, форматы повторений, перенос невыполненных со сдвигом цепочки).
+## Features
 
-## Структура
+- Topics as a tree, tasks with nine kinds of recurrence, occurrences generated ahead for a window of days.
+- Moving missed occurrences with a shift of the whole repetition chain.
+- Day plan with a commit, effort in minutes, priority, fixed time and reminders.
+- Events: `activity_kind` says how the time of a task counts in the activity log (`useful`, the default; `unplanned` for needed time that is not work, such as the road; `rest`), `confirm_start` makes the bot ask yes/no whether a fixed-time event has really started, and `measured_by` (`workout` or empty) says that the real start and end come from workouts recorded by the band. `confirm_start` and `measured_by` need `start_time_minutes` and are cleared when the time is removed.
+- Desktop app that stays in the background: the close button hides the window, a scheduled task starts the app again when it is not running, and one instance is kept per user.
+- Android app with its own copy of the data: it works offline and syncs with the server both ways. A foreground service shows what is left for today; an alarm, a periodic system job and a boot receiver bring it back after a kill, a reboot or an update.
+- Three modes on both platforms, in the "App" view. By default the app always restores itself. With "Do not restore" switched on, closing asks for confirmation and then the app stays closed, while the data goes on syncing in the background. "Turn off completely" stops everything until the app is opened again.
+
+## Structure
 
 ```
-tasks/
-├── backend/            Go-сервис: REST + MCP + генератор вхождений + outbox-релей
-│   ├── cmd/tasks/      точка входа
-│   ├── internal/       config, handler, service, repository, models, kafka
-│   ├── migrations/     SQL-миграции (golang-migrate, встроены в бинарник)
-│   └── Dockerfile      multi-stage сборка
-├── desktop/            Wails v2 приложение (React + TS + Tailwind)
-│   ├── frontend/       UI: календарь, дерево тем и задач, темы
-│   └── main.go         окно + биндинг адреса бэкенда
-├── docker-compose.yml  postgres:16 (порт 5433) + backend (порт 8081)
-└── planer.md           UX-прототип (Google Apps Script)
+task-planner/
+├── backend/            Go service: REST, MCP, occurrence generator, outbox relay
+│   ├── cmd/tasks/      entry point
+│   ├── internal/       config, handler, service, repository, models, kafka, syncer
+│   ├── migrations/     SQL migrations (golang-migrate, embedded)
+│   ├── mobile/         gomobile package: the service on SQLite for the phone
+│   └── Dockerfile      multi-stage build
+├── desktop/            Wails v2 client
+│   ├── frontend/       React, TypeScript, Tailwind UI: calendar, tasks, topics, statistics, app modes
+│   ├── app.go          bindings, closing and the second launch
+│   └── lifecycle.go    launch arguments and the saved mode
+├── android/            Kotlin wrapper: WebView, foreground service, self-restore, permission checks
+├── deploy/             Android build script
+└── docker-compose.yml  PostgreSQL 16 (port 5433) and the backend (port 8081)
 ```
 
-## Запуск
+## Getting started
 
-### Docker (через WSL)
-
-Команды выполняются из каталога `tasks/` (WSL наследует текущий каталог). Compose подключается к внешней сети `ecosystem` — на чистой машине её нужно создать один раз:
+Backend in Docker (the external network `ecosystem` is created once):
 
 ```powershell
-wsl -d Ubuntu-22.04 -- docker network create ecosystem   # однократно
+wsl -d Ubuntu-22.04 -- docker network create ecosystem
 wsl -d Ubuntu-22.04 -- docker compose up -d --build
 ```
 
-Поднимает Postgres на `localhost:5433` и бэкенд на `http://localhost:8081`. Kafka не обязательна: события копятся в outbox и уходят, когда брокер появится (общая Kafka — `infra/docker-compose.yml` экосистемы).
+PostgreSQL listens on `localhost:5433`, the backend on `http://localhost:8081`. Kafka is optional: events wait in the outbox until a broker appears.
 
-### Локально без Docker
+Backend without Docker:
 
 ```powershell
 wsl -d Ubuntu-22.04 -- docker compose up -d postgres
@@ -41,69 +50,63 @@ cd backend
 go run ./cmd/tasks
 ```
 
-### Десктоп
+Desktop client:
 
 ```powershell
 cd desktop
-& "$env:USERPROFILE\go\bin\wails.exe" dev     # разработка
-& "$env:USERPROFILE\go\bin\wails.exe" build   # сборка → build\bin\tasks-desktop.exe
+wails build
 ```
 
-Клиент ходит на `http://localhost:8081` (переопределяется переменной `TASKS_API_URL`).
+The result is `build\bin\tasks-desktop.exe`. `--login` is the startup entry, `--keep-alive` starts the app hidden when it is not running and respects a full exit, `--exit` ends a running app. The mode is kept in `%APPDATA%\tasks-desktop`.
 
-## Конфигурация
-
-`.env` в каталоге `backend/` (или корне tasks/), переменные окружения поверх. Префикс `TASKS_`:
-
-| Переменная | Default | Смысл |
-|---|---|---|
-| TASKS_HTTP_PORT | 8081 | порт REST + MCP |
-| TASKS_DB_HOST / PORT / USER / PASSWORD / NAME | localhost / 5433 / tasks / tasks / tasks | Postgres |
-| TASKS_KAFKA_BROKERS | localhost:9094 | брокеры через запятую |
-| TASKS_KAFKA_TOPIC | tasks.events | топик CloudEvents |
-| TASKS_TIMEZONE | Europe/Moscow | локальная TZ пользователя |
-| TASKS_WINDOW_DAYS | 60 | окно материализации вхождений |
-| TASKS_OUTBOX_INTERVAL_SECONDS | 5 | период outbox-релея |
-| TASKS_DB_DRIVER | postgres | `postgres` или `sqlite` (мобильное) |
-| TASKS_DB_PATH | tasks.db | путь к файлу SQLite (при driver=sqlite) |
-| TASKS_SYNC_URL | — | URL сервера-источника для синхронизации (пусто = не синхронизировать) |
-| TASKS_SYNC_TOKEN | — | bearer-токен эндпоинтов `/api/v1/sync` |
-| TASKS_SYNC_INTERVAL_SECONDS | 60 | период push/pull синхронизации |
-
-## Мобильное приложение (Android)
-
-Тот же самый бэкенд и тот же самый фронтенд (`desktop/frontend`), только упакованные под телефон — без переписывания и дублирования UI.
-
-- `backend/mobile/` — gomobile-пакет: весь бэкенд задач на **SQLite** (`ncruces/go-sqlite3` — чистый Go/WASM без сисколлов, иначе seccomp Android убивает процесс) слушает `127.0.0.1:18081` и сам раздаёт собранный `desktop/frontend` как статику.
-- `android/` — тонкая Kotlin-обёртка: WebView открывает локальный бэкенд; в меню — настройки синхронизации (URL сервера ПК + токен).
-- `api.ts` фронта сам выбирает транспорт: в Wails — через биндинг, в мобильном/браузере — same-origin по `/healthz`, иначе `localhost:8081`.
-
-**Синхронизация с ПК** (`internal/syncer`): двусторонняя, REST `/api/v1/sync/changes` (GET отдаёт изменения с курсора, POST принимает). Конфликты — last-write-wins по `updated_at`; удаления через `sync_tombstones` (сервер ретранслирует их другим устройствам); ID вхождений детерминированные (uuid5 от task_id+date), поэтому одно и то же вхождение не двоится на двух устройствах.
-
-Сборка APK (окружение — `C:\Users\pavel\android-tools`, ничего в систему не ставится):
+Android app (the toolchain lives in `%USERPROFILE%\android-tools`, nothing is installed system-wide):
 
 ```powershell
 deploy\build-android.ps1
 ```
 
-Скрипт собирает фронт → кладёт в `backend/mobile/webdist` → `gomobile bind` в `android/app/libs/tasks.aar` → gradle APK в `android/app/build/outputs/apk/`.
+The script builds the UI, binds the Go package into `tasks.aar` and assembles a signed APK. The address and the token of the server are taken from `android/sync.properties` (`url=`, `token=`, not in git) and can be changed in the app.
 
-## API (кратко)
+## Configuration
 
-REST `/api/v1` (JSON snake_case, ошибки `{"error":{"code","message"}}`):
-CRUD `/topics`, `/tasks`; `GET /occurrences?from&to&status&task_id`; `POST /occurrences/{id}/complete|skip`; `POST /tasks/{id}/reschedule-missed`; `GET /plans/{date}`; `PUT /plans/{date}/items`; `POST /plans/{date}/commit`; `GET /calendar.ics`; `GET /healthz`.
+`.env` in `backend/` or in the repository root; environment variables take precedence.
 
-MCP (streamable HTTP `/mcp`): `list_tasks`, `create_task` (плоские поля повторений + `effort_minutes`, `requires_pomodoro`, `topic`/`parent_topic`), `complete_occurrence`, `skip_occurrence`, `list_due`, `get_day_plan`, `commit_day_plan`, `reschedule_missed`, `create_topic` (с родителем — дерево тем), `list_topics`.
+| Variable | Default | Meaning |
+|---|---|---|
+| TASKS_HTTP_PORT | 8081 | port of REST and MCP |
+| TASKS_DB_HOST / PORT / USER / PASSWORD / NAME | localhost / 5433 / tasks / tasks / tasks | PostgreSQL |
+| TASKS_DB_DRIVER | postgres | `postgres` or `sqlite` |
+| TASKS_DB_PATH | tasks.db | SQLite file |
+| TASKS_KAFKA_BROKERS | localhost:9094 | comma-separated brokers |
+| TASKS_KAFKA_TOPIC | tasks.events | CloudEvents topic |
+| TASKS_TIMEZONE | Europe/Moscow | time zone of the user |
+| TASKS_WINDOW_DAYS | 60 | days of occurrences generated ahead |
+| TASKS_OUTBOX_INTERVAL_SECONDS | 5 | period of the outbox relay |
+| TASKS_SYNC_URL | empty | server to sync with, empty means no sync |
+| TASKS_SYNC_TOKEN | empty | bearer token of `/api/v1/sync` |
+| TASKS_SYNC_INTERVAL_SECONDS | 60 | period of the sync |
 
-Event fields of a task: `activity_kind` says how its time counts in the activity log (`useful`, the default; `unplanned` for needed time that is not work, such as the road; `rest`), `confirm_start` makes the bot ask yes/no whether a fixed-time event has really started, because it may happen at any time, and `measured_by` (`workout` or empty) says that the real start and end of the event come from workouts recorded by the band. `confirm_start` and `measured_by` need `start_time_minutes`, are cleared when the time is removed, and `create_task` in MCP takes all three.
+The desktop client uses `http://localhost:8081`, or `TASKS_API_URL` when it is set.
 
-Подробности — в [backend/README.md](backend/README.md) и `docs/contracts.md` экосистемы. Модель данных — `docs/data-model.md`.
+## API
 
-## Тесты
+REST `/api/v1` (snake_case JSON, errors as `{"error":{"code","message"}}`): CRUD of `/topics` and `/tasks`; `GET /occurrences?from&to&status&task_id`; `POST /occurrences/{id}/complete|skip`; `POST /tasks/{id}/reschedule-missed`; `GET /plans/{date}`; `PUT /plans/{date}/items`; `POST /plans/{date}/commit`; `GET /calendar.ics`; `GET /healthz`.
+
+Sync: `GET /api/v1/sync/changes?since=` returns the rows changed after the cursor, `POST /api/v1/sync/changes` takes the rows of a device. The latest `updated_at` wins and deletions travel as tombstones. `missed` is set automatically, so it never replaces a completed, skipped or moved occurrence, and a completion made offline replaces it. A device that is connected for the first time reads the server before it sends its own rows. While a server is set, the phone leaves generating and closing of occurrences to it.
+
+## MCP
+
+Streamable HTTP at `/mcp`: `list_tasks`, `create_task` (flat recurrence fields, `effort_minutes`, `requires_pomodoro`, `topic`, `parent_topic`, `activity_kind`, `confirm_start`, `measured_by`), `complete_occurrence`, `skip_occurrence`, `list_due`, `get_day_plan`, `commit_day_plan`, `reschedule_missed`, `create_topic`, `list_topics`.
+
+More about the service is in [backend/README.md](backend/README.md).
+
+## Tests
 
 ```powershell
 cd backend
 go test ./...
+cd ..\desktop
+go test .
 ```
 
-Покрыто: генератор повторений (все 9 видов, monthly-прижатие, SR c series_step), перенос невыполненных, план дня, outbox-релей с mock-продюсером, REST-хендлеры (httptest).
+Covered: all kinds of recurrence, moving missed occurrences, the day plan, the outbox relay with a mock producer, REST handlers, the phone package with a real sync server, launch arguments and the saved mode of the desktop app.

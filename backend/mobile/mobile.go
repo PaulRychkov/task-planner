@@ -2,9 +2,12 @@ package mobile
 
 import (
 	"context"
+	"database/sql"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"io/fs"
+	"net"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -31,37 +34,142 @@ var webFS embed.FS
 
 const Addr = "127.0.0.1:18081"
 
-var (
-	mu     sync.Mutex
+const (
+	syncOnceWait = 4 * time.Minute
+	listenRetry  = 2 * time.Second
+	syncEvery    = 60 * time.Second
+)
+
+type core struct {
+	db     *sql.DB
 	srv    *http.Server
 	cancel context.CancelFunc
+	client *syncer.Client
+}
+
+var (
+	mu      sync.Mutex
+	running *core
 )
 
 func Start(dataDir, syncURL, syncToken string) string {
 	mu.Lock()
 	defer mu.Unlock()
-	if srv != nil {
+	if running != nil {
 		return ""
+	}
+	c, err := open(dataDir, syncURL, syncToken)
+	if err != nil {
+		return err.Error()
+	}
+	running = c
+	return ""
+}
+
+func Stop() {
+	mu.Lock()
+	defer mu.Unlock()
+	if running == nil {
+		return
+	}
+	running.close()
+	running = nil
+}
+
+func SyncSoon() {
+	mu.Lock()
+	defer mu.Unlock()
+	if running != nil && running.client != nil {
+		running.client.Soon()
+	}
+}
+
+func SyncStatus() string {
+	mu.Lock()
+	defer mu.Unlock()
+	if running == nil || running.client == nil {
+		return "{}"
+	}
+	raw, err := json.Marshal(running.client.Status(context.Background()))
+	if err != nil {
+		return "{}"
+	}
+	return string(raw)
+}
+
+func SyncOnce(dataDir, syncURL, syncToken string) string {
+	if syncURL == "" {
+		return ""
+	}
+	client, release, err := syncClient(dataDir, syncURL, syncToken)
+	if err != nil {
+		return err.Error()
+	}
+	defer release()
+	ctx, done := context.WithTimeout(context.Background(), syncOnceWait)
+	defer done()
+	if err := client.Now(ctx); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+func syncClient(dataDir, syncURL, syncToken string) (*syncer.Client, func(), error) {
+	mu.Lock()
+	defer mu.Unlock()
+	if running != nil && running.client != nil {
+		return running.client, func() {}, nil
 	}
 	log, err := zap.NewProduction()
 	if err != nil {
-		return "logger: " + err.Error()
+		return nil, nil, fmt.Errorf("logger: %w", err)
 	}
-	dbPath := filepath.Join(dataDir, "tasks.db")
-	db, err := gorm.Open(gormlite.Open("file:"+strings.ReplaceAll(dbPath, "\\", "/")+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_txlock=immediate"), &gorm.Config{
+	db, sqlDB, err := openDB(dataDir)
+	if err != nil {
+		return nil, nil, err
+	}
+	client := syncer.NewClient(&syncer.Service{DB: db, Log: log}, syncURL, syncToken, syncEvery, log)
+	return client, func() { _ = sqlDB.Close() }, nil
+}
+
+func BaseURL() string {
+	return fmt.Sprintf("http://%s/", Addr)
+}
+
+func openDB(dataDir string) (*gorm.DB, *sql.DB, error) {
+	dsn := "file:" + strings.ReplaceAll(filepath.Join(dataDir, "tasks.db"), "\\", "/") +
+		"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_txlock=immediate"
+	db, err := gorm.Open(gormlite.Open(dsn), &gorm.Config{
 		TranslateError: true,
 		Logger:         gormlogger.Default.LogMode(gormlogger.Silent),
 		NowFunc:        func() time.Time { return time.Now().UTC() },
 	})
 	if err != nil {
-		return "open db: " + err.Error()
+		return nil, nil, fmt.Errorf("open db: %w", err)
 	}
 	sqlDB, err := db.DB()
 	if err != nil {
-		return "unwrap db: " + err.Error()
+		return nil, nil, fmt.Errorf("unwrap db: %w", err)
 	}
 	if err := sqlitemigrate.Up(sqlDB, migrationssqlite.FS); err != nil {
-		return "migrate: " + err.Error()
+		_ = sqlDB.Close()
+		return nil, nil, fmt.Errorf("migrate: %w", err)
+	}
+	return db, sqlDB, nil
+}
+
+func open(dataDir, syncURL, syncToken string) (*core, error) {
+	log, err := zap.NewProduction()
+	if err != nil {
+		return nil, fmt.Errorf("logger: %w", err)
+	}
+	static, err := fs.Sub(webFS, "webdist")
+	if err != nil {
+		return nil, fmt.Errorf("webdist: %w", err)
+	}
+	db, sqlDB, err := openDB(dataDir)
+	if err != nil {
+		return nil, err
 	}
 
 	loc := time.Local
@@ -73,54 +181,66 @@ func Start(dataDir, syncURL, syncToken string) string {
 	plans := service.NewPlanService(store, clock, loc)
 	syncSvc := &syncer.Service{DB: db, Log: log}
 
-	static, err := fs.Sub(webFS, "webdist")
-	if err != nil {
-		return "webdist: " + err.Error()
+	ctx, cancel := context.WithCancel(context.Background())
+	c := &core{db: sqlDB, cancel: cancel}
+	if syncURL != "" {
+		c.client = syncer.NewClient(syncSvc, syncURL, syncToken, syncEvery, log)
+		go c.client.Run(ctx)
+	} else {
+		dailyJobs(ctx, tasks, log)
+		go runDailyJobs(ctx, tasks, loc, clock, log)
 	}
+
 	h := handler.New(store, topics, tasks, occs, plans, clock, loc, log).
 		WithSync(syncSvc, syncToken).
 		WithStatic(static)
+	c.srv = &http.Server{Addr: Addr, Handler: c.syncAfterWrites(h.Router())}
+	go serve(ctx, c.srv, log)
+	return c, nil
+}
 
-	ctx, stop := context.WithCancel(context.Background())
-	cancel = stop
+func (c *core) syncAfterWrites(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r)
+		if c.client != nil && r.Method != http.MethodGet && r.Method != http.MethodOptions {
+			c.client.Soon()
+		}
+	})
+}
 
+func (c *core) close() {
+	c.cancel()
+	ctx, done := context.WithTimeout(context.Background(), 3*time.Second)
+	defer done()
+	_ = c.srv.Shutdown(ctx)
+	_ = c.db.Close()
+}
+
+func serve(ctx context.Context, srv *http.Server, log *zap.Logger) {
+	for {
+		ln, err := net.Listen("tcp", srv.Addr)
+		if err == nil {
+			if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
+				log.Error("mobile http server", zap.Error(err))
+			}
+		} else {
+			log.Warn("mobile port is busy", zap.Error(err))
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(listenRetry):
+		}
+	}
+}
+
+func dailyJobs(ctx context.Context, tasks *service.TaskService, log *zap.Logger) {
 	if _, err := tasks.MarkMissed(ctx); err != nil {
 		log.Warn("mark missed", zap.Error(err))
 	}
 	if err := tasks.GenerateAll(ctx); err != nil {
 		log.Warn("generate occurrences", zap.Error(err))
 	}
-	go runDailyJobs(ctx, tasks, loc, clock, log)
-	if syncURL != "" {
-		go syncer.NewClient(syncSvc, syncURL, syncToken, 60*time.Second, log).Run(ctx)
-	}
-
-	srv = &http.Server{Addr: Addr, Handler: h.Router()}
-	go func() {
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Error("mobile http server", zap.Error(err))
-		}
-	}()
-	return ""
-}
-
-func Stop() {
-	mu.Lock()
-	defer mu.Unlock()
-	if srv == nil {
-		return
-	}
-	if cancel != nil {
-		cancel()
-	}
-	shutdownCtx, done := context.WithTimeout(context.Background(), 3*time.Second)
-	defer done()
-	_ = srv.Shutdown(shutdownCtx)
-	srv = nil
-}
-
-func BaseURL() string {
-	return fmt.Sprintf("http://%s/", Addr)
 }
 
 func runDailyJobs(ctx context.Context, tasks *service.TaskService, loc *time.Location, clock service.Clock, log *zap.Logger) {
@@ -133,12 +253,7 @@ func runDailyJobs(ctx context.Context, tasks *service.TaskService, loc *time.Loc
 			timer.Stop()
 			return
 		case <-timer.C:
-			if _, err := tasks.MarkMissed(ctx); err != nil {
-				log.Warn("mark missed", zap.Error(err))
-			}
-			if err := tasks.GenerateAll(ctx); err != nil {
-				log.Warn("generate occurrences", zap.Error(err))
-			}
+			dailyJobs(ctx, tasks, log)
 		}
 	}
 }

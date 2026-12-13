@@ -2,12 +2,18 @@
 <resources>
     <string name="app_name">Tasks</string>
     <string name="menu_sync">Синхронизация</string>
-    <string name="sync_url_hint">URL сервера (http://пк:8081)</string>
-    <string name="sync_token_hint">Токен (если задан на сервере)</string>
+    <string name="sync_url_hint">Адрес сервера задач</string>
+    <string name="sync_token_hint">Токен</string>
     <string name="sync_save">Сохранить</string>
     <string name="sync_cancel">Отмена</string>
-    <string name="channel_server">Сервер задач</string>
-    <string name="server_starting">Запуск сервера…</string>
-    <string name="server_running">Сервер задач доступен</string>
-    <string name="server_failed">Сервер не запустился: %1$s</string>
+    <string name="settings_unavailable">Этой страницы настроек нет на телефоне</string>
+    <string name="channel_server">Задачи</string>
+    <string name="server_starting">Запускаю</string>
+    <string name="server_failed">Не запускается: %1$s</string>
+    <string name="channel_close">Вопрос о выключении</string>
+    <string name="close_title">Выключить задачи?</string>
+    <string name="close_text">Приложение закрыто, но задачи ещё работают в фоне. После выключения данные продолжат синхронизироваться.</string>
+    <string name="close_turn_off">Выключить</string>
+    <string name="close_exit">Полностью</string>
+    <string name="close_keep">Оставить</string>
 </resources>

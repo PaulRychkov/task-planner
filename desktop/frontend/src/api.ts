@@ -6,6 +6,10 @@ declare global {
       main?: {
         App?: {
           GetBackendURL(): Promise<string>
+          GetSelfRestore(): Promise<boolean>
+          SetSelfRestore(on: boolean): Promise<boolean>
+          CloseWindow(): Promise<void>
+          Exit(): Promise<void>
         }
       }
     }
