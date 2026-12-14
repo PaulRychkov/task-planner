@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { X } from 'lucide-react'
 import { api } from '../api'
+import { useBack } from '../back'
 import type { ActivityKind, MeasuredBy, RecurrenceKind, Task, TaskInput, Topic } from '../types'
 import { todayISO, timeToMinutes, minutesToTime, WEEKDAYS_SHORT } from '../lib/dates'
 import { DURATIONS, KIND_LABELS, KIND_ORDER, paramsRequired, SR_PRESETS, START_TIMES } from '../lib/recurrence'
@@ -32,6 +33,7 @@ function presetIndexFor(intervals: number[] | undefined): number {
 }
 
 export default function TaskForm({ task, topics, onClose, onSaved }: Props) {
+  useBack(onClose)
   const [title, setTitle] = useState(task?.title ?? '')
   const [description, setDescription] = useState(task?.description ?? '')
   const [topicID, setTopicID] = useState(task?.topic_id ?? '')

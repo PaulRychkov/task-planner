@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BarChart3, CalendarDays, CircleAlert, Dumbbell, Ellipsis, ListTodo, Settings, Tags, Target, Utensils } from 'lucide-react'
 import { api } from './api'
+import { useBack } from './back'
 import type { Task, Topic } from './types'
 import CalendarView from './components/CalendarView'
 import TasksView from './components/TasksView'
@@ -56,6 +57,8 @@ export default function App() {
     setView(v)
     setMore(false)
   }
+
+  useBack(() => setMore(false), more)
 
   const reload = useCallback(async () => {
     try {

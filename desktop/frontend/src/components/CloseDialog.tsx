@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useBack } from '../back'
 import { androidHost, exitCompletely, turnOff, type CloseQuestion } from '../lifecycle'
 
 const CLOSE_TEXT = androidHost
@@ -10,13 +10,7 @@ const EXIT_TEXT = androidHost
   : 'Приложение не будет работать даже в фоне, пока не откроешь его снова. Задачи останутся на сервере.'
 
 export default function CloseDialog({ question, onDone }: { question: CloseQuestion; onDone: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onDone()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onDone])
+  useBack(onDone)
 
   const run = (action: () => void) => {
     action()

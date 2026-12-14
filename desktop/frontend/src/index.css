@@ -19,6 +19,10 @@ body {
   background: transparent;
 }
 
+.no-bar::-webkit-scrollbar {
+  display: none;
+}
+
 .btn {
   @apply inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none;
 }

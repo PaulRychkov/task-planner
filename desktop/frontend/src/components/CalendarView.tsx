@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, FastForward } from 'lucide-react'
 import { api } from '../api'
+import { useBack } from '../back'
 import type { Occurrence } from '../types'
 import {
   addDays, addMonths, humanDate, isPast, minutesToTime, monthGrid, monthTitle,
@@ -233,6 +234,7 @@ interface DayPopupProps {
 }
 
 function DayPopup({ date, occurrences, records, busy, onComplete, onSkip, onProgress, onOpenDay, onClose }: DayPopupProps) {
+  useBack(onClose)
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/30 p-3 md:p-4" onClick={onClose}>
       <div

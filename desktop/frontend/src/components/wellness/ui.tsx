@@ -1,12 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Minus, Plus, X } from 'lucide-react'
+import { useBack } from '../../back'
 
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  useBack(onClose)
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 md:items-center md:p-4" onClick={onClose}>
       <div
@@ -87,7 +84,7 @@ export function Chip({ on, onClick, children, testid }: { on: boolean; onClick: 
 
 export function Tabs<T extends string>({ value, options, onChange }: { value: T; options: { key: T; title: string }[]; onChange: (v: T) => void }) {
   return (
-    <div className="flex max-w-full overflow-x-auto rounded-xl border border-slate-200 bg-surface p-0.5">
+    <div className="no-bar flex max-w-full overflow-x-auto rounded-xl border border-slate-200 bg-surface p-0.5">
       {options.map((o) => (
         <button
           key={o.key}
