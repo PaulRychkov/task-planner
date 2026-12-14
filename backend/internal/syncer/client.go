@@ -130,7 +130,7 @@ func (c *Client) push(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if len(changes.Topics) == 0 && len(changes.Tasks) == 0 && len(changes.Occurrences) == 0 && len(changes.Tombstones) == 0 {
+	if changes.empty() {
 		if cursor.IsZero() {
 			c.Service.SetState(ctx, pushCursor, started)
 		}
@@ -160,7 +160,7 @@ func (c *Client) push(ctx context.Context) error {
 	c.Service.SetState(ctx, pushCursor, started)
 	c.Log.Info("sync push ok",
 		zap.Int("topics", len(changes.Topics)), zap.Int("tasks", len(changes.Tasks)),
-		zap.Int("occurrences", len(changes.Occurrences)), zap.Int("tombstones", len(changes.Tombstones)))
+		zap.Int("occurrences", len(changes.Occurrences)), zap.Int("records", len(changes.Records)), zap.Int("tombstones", len(changes.Tombstones)))
 	return nil
 }
 

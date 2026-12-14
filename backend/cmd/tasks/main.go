@@ -11,8 +11,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ncruces/go-sqlite3/gormlite"
-	_ "github.com/ncruces/go-sqlite3/embed"
 	"github.com/golang-migrate/migrate/v4"
 	migratepg "github.com/golang-migrate/migrate/v4/database/postgres"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
@@ -28,6 +26,8 @@ import (
 	"github.com/PaulRychkov/task-planner/backend/internal/service"
 	"github.com/PaulRychkov/task-planner/backend/internal/sqlitemigrate"
 	"github.com/PaulRychkov/task-planner/backend/internal/syncer"
+	"github.com/PaulRychkov/task-planner/backend/internal/utcstore"
+	"github.com/PaulRychkov/task-planner/backend/internal/wellness"
 	"github.com/PaulRychkov/task-planner/backend/migrations"
 	migrationssqlite "github.com/PaulRychkov/task-planner/backend/migrations_sqlite"
 )
@@ -51,11 +51,11 @@ func run() error {
 	}
 	defer func() { _ = log.Sync() }()
 
-	var dialector gorm.Dialector
+	dialector := postgres.Open(cfg.DB.DSN())
 	if cfg.DB.IsSQLite() {
-		dialector = gormlite.Open(cfg.DB.SQLiteDSN())
-	} else {
-		dialector = postgres.Open(cfg.DB.DSN())
+		if dialector, _, err = utcstore.Open(cfg.DB.SQLiteDSN()); err != nil {
+			return err
+		}
 	}
 	db, err := gorm.Open(dialector, &gorm.Config{
 		TranslateError: true,
@@ -84,7 +84,9 @@ func run() error {
 	plans := service.NewPlanService(store, clock, cfg.Location)
 
 	syncSvc := &syncer.Service{DB: db, Log: log}
-	h := handler.New(store, topics, tasks, occs, plans, clock, cfg.Location, log).WithSync(syncSvc, cfg.SyncToken)
+	h := handler.New(store, topics, tasks, occs, plans, clock, cfg.Location, log).
+		WithSync(syncSvc, cfg.SyncToken).
+		WithWellness(&wellness.Service{DB: db, Clock: clock, Loc: cfg.Location})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -123,7 +125,11 @@ func run() error {
 
 func runMigrations(sqlDB *sql.DB, isSQLite bool) error {
 	if isSQLite {
-		return sqlitemigrate.Up(sqlDB, migrationssqlite.FS)
+		if err := sqlitemigrate.Up(sqlDB, migrationssqlite.FS); err != nil {
+			return err
+		}
+		_, err := utcstore.Rewrite(sqlDB)
+		return err
 	}
 	src, err := iofs.New(migrations.FS, ".")
 	if err != nil {

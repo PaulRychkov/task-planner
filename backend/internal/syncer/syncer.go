@@ -19,25 +19,56 @@ type Changes struct {
 	Topics      []models.Topic          `json:"topics"`
 	Tasks       []models.Task           `json:"tasks"`
 	Occurrences []models.TaskOccurrence `json:"occurrences"`
+	Records     []models.Record         `json:"records"`
 	Tombstones  []models.SyncTombstone  `json:"tombstones"`
 }
 
+const recordsPerPage = 5
+
+func (all Changes) empty() bool {
+	return len(all.Topics)+len(all.Tasks)+len(all.Occurrences)+len(all.Records)+len(all.Tombstones) == 0
+}
+
 func (all Changes) upTo(limit int) Changes {
-	rows := all.Occurrences
-	if limit <= 0 || len(rows) <= limit {
+	if limit <= 0 {
 		return all
 	}
-	end := limit
-	for end < len(rows) && rows[end].UpdatedAt.Equal(rows[end-1].UpdatedAt) {
-		end++
+	occurrence := func(o models.TaskOccurrence) time.Time { return o.UpdatedAt }
+	record := func(r models.Record) time.Time { return r.UpdatedAt }
+	end, cut := pageEnd(all.Occurrences, limit, occurrence)
+	if at, more := pageEnd(all.Records, max(limit/recordsPerPage, 1), record); more && (!cut || at.Before(end)) {
+		end, cut = at, true
 	}
-	if end == len(rows) {
+	if !cut {
 		return all
 	}
-	all.Occurrences = rows[:end]
-	all.ServerTime = rows[end-1].UpdatedAt
+	all.Occurrences = until(all.Occurrences, end, occurrence)
+	all.Records = until(all.Records, end, record)
+	all.ServerTime = end
 	all.More = true
 	return all
+}
+
+func pageEnd[T any](rows []T, limit int, at func(T) time.Time) (time.Time, bool) {
+	if len(rows) <= limit {
+		return time.Time{}, false
+	}
+	last := at(rows[limit-1])
+	for _, row := range rows[limit:] {
+		if !at(row).Equal(last) {
+			return last, true
+		}
+	}
+	return time.Time{}, false
+}
+
+func until[T any](rows []T, end time.Time, at func(T) time.Time) []T {
+	for i, row := range rows {
+		if at(row).After(end) {
+			return rows[:i]
+		}
+	}
+	return rows
 }
 
 type ApplyResult struct {
@@ -63,6 +94,9 @@ func (s *Service) Collect(ctx context.Context, since time.Time, limit int) (Chan
 	if err := db.Where("updated_at > ?", since).Order("updated_at").Find(&out.Occurrences).Error; err != nil {
 		return out, fmt.Errorf("collect occurrences: %w", err)
 	}
+	if err := db.Where("updated_at > ?", since).Order("updated_at").Find(&out.Records).Error; err != nil {
+		return out, fmt.Errorf("collect records: %w", err)
+	}
 	if err := db.Where("deleted_at > ?", since).Order("deleted_at").Find(&out.Tombstones).Error; err != nil {
 		return out, fmt.Errorf("collect tombstones: %w", err)
 	}
@@ -81,6 +115,9 @@ func (s *Service) Apply(ctx context.Context, in Changes, fromDevice bool) (Apply
 	}
 	for i := range in.Occurrences {
 		s.applyOccurrence(db, &in.Occurrences[i], fromDevice, &res)
+	}
+	for i := range in.Records {
+		s.applyRecord(db, &in.Records[i], &res)
 	}
 	for i := range in.Tombstones {
 		s.applyTombstone(db, in.Tombstones[i], fromDevice, &res)
@@ -161,6 +198,26 @@ func (s *Service) applyTask(db *gorm.DB, in *models.Task, res *ApplyResult) {
 	}
 }
 
+func (s *Service) applyRecord(db *gorm.DB, in *models.Record, res *ApplyResult) {
+	var existing models.Record
+	err := db.Where("id = ?", in.ID).First(&existing).Error
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		if createErr := db.Session(&gorm.Session{SkipHooks: true}).Create(in).Error; createErr != nil {
+			s.Log.Warn("sync: запись не применена", zap.String("kind", in.Kind), zap.Error(createErr))
+			res.Skipped++
+			return
+		}
+		res.Upserted++
+	case err != nil:
+		res.Skipped++
+	case in.UpdatedAt.After(existing.UpdatedAt):
+		s.updateAll(db, &models.Record{}, in.ID, in, res)
+	default:
+		res.Skipped++
+	}
+}
+
 func decided(o *models.TaskOccurrence) bool {
 	return o.Status != models.OccurrencePending && o.Status != models.OccurrenceMissed
 }
@@ -218,6 +275,8 @@ func (s *Service) applyTombstone(db *gorm.DB, ts models.SyncTombstone, record bo
 		model = &models.Task{}
 	case "task_occurrences":
 		model = &models.TaskOccurrence{}
+	case "records":
+		model = &models.Record{}
 	default:
 		res.Skipped++
 		return

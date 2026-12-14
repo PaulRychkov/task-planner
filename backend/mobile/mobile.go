@@ -15,8 +15,6 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	_ "github.com/ncruces/go-sqlite3/embed"
-	"github.com/ncruces/go-sqlite3/gormlite"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
@@ -26,6 +24,8 @@ import (
 	"github.com/PaulRychkov/task-planner/backend/internal/service"
 	"github.com/PaulRychkov/task-planner/backend/internal/sqlitemigrate"
 	"github.com/PaulRychkov/task-planner/backend/internal/syncer"
+	"github.com/PaulRychkov/task-planner/backend/internal/utcstore"
+	"github.com/PaulRychkov/task-planner/backend/internal/wellness"
 	migrationssqlite "github.com/PaulRychkov/task-planner/backend/migrations_sqlite"
 )
 
@@ -139,21 +139,26 @@ func BaseURL() string {
 func openDB(dataDir string) (*gorm.DB, *sql.DB, error) {
 	dsn := "file:" + strings.ReplaceAll(filepath.Join(dataDir, "tasks.db"), "\\", "/") +
 		"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_txlock=immediate"
-	db, err := gorm.Open(gormlite.Open(dsn), &gorm.Config{
+	dialector, sqlDB, err := utcstore.Open(dsn)
+	if err != nil {
+		return nil, nil, err
+	}
+	db, err := gorm.Open(dialector, &gorm.Config{
 		TranslateError: true,
 		Logger:         gormlogger.Default.LogMode(gormlogger.Silent),
 		NowFunc:        func() time.Time { return time.Now().UTC() },
 	})
 	if err != nil {
+		_ = sqlDB.Close()
 		return nil, nil, fmt.Errorf("open db: %w", err)
-	}
-	sqlDB, err := db.DB()
-	if err != nil {
-		return nil, nil, fmt.Errorf("unwrap db: %w", err)
 	}
 	if err := sqlitemigrate.Up(sqlDB, migrationssqlite.FS); err != nil {
 		_ = sqlDB.Close()
 		return nil, nil, fmt.Errorf("migrate: %w", err)
+	}
+	if _, err := utcstore.Rewrite(sqlDB); err != nil {
+		_ = sqlDB.Close()
+		return nil, nil, err
 	}
 	return db, sqlDB, nil
 }
@@ -193,6 +198,7 @@ func open(dataDir, syncURL, syncToken string) (*core, error) {
 
 	h := handler.New(store, topics, tasks, occs, plans, clock, loc, log).
 		WithSync(syncSvc, syncToken).
+		WithWellness(&wellness.Service{DB: db, Clock: clock, Loc: loc}).
 		WithStatic(static)
 	c.srv = &http.Server{Addr: Addr, Handler: c.syncAfterWrites(h.Router())}
 	go serve(ctx, c.srv, log)

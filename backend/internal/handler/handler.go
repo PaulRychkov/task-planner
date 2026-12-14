@@ -14,6 +14,7 @@ import (
 	"github.com/PaulRychkov/task-planner/backend/internal/models"
 	"github.com/PaulRychkov/task-planner/backend/internal/service"
 	"github.com/PaulRychkov/task-planner/backend/internal/syncer"
+	"github.com/PaulRychkov/task-planner/backend/internal/wellness"
 )
 
 type Pinger interface {
@@ -32,6 +33,7 @@ type Handler struct {
 	sync      *syncer.Service
 	syncToken string
 	static    fs.FS
+	wellness  *wellness.Service
 }
 
 func New(
@@ -104,6 +106,8 @@ func (h *Handler) Router() *gin.Engine {
 	api.GET("/plans/:date", h.getPlan)
 	api.PUT("/plans/:date/items", h.putPlanItems)
 	api.POST("/plans/:date/commit", h.commitPlan)
+
+	h.wellnessRoutes(api)
 
 	mcpHandler := h.MCPHandler()
 	r.Any("/mcp", gin.WrapH(mcpHandler))
