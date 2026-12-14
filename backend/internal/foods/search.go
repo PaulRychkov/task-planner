@@ -1,6 +1,7 @@
 package foods
 
 import (
+	"math"
 	"sort"
 	"strings"
 	"unicode"
@@ -87,10 +88,18 @@ func cyrillic(query []string) bool {
 	return false
 }
 
-func Search(text string, limit int) ([]Food, error) {
+type Found struct {
+	Food
+	Match float64 `json:"match"`
+}
+
+func Search(text string, limit int) ([]Found, error) {
 	c, err := load()
 	if err != nil {
 		return nil, err
+	}
+	if i, ok := c.byID[strings.TrimSpace(text)]; ok {
+		return []Found{{Food: c.list[i], Match: wholeWord}}, nil
 	}
 	if limit <= 0 {
 		limit = searchLimit
@@ -120,9 +129,9 @@ func Search(text string, limit int) ([]Food, error) {
 		}
 	}
 	sort.SliceStable(hits, func(a, b int) bool { return hits[a].score > hits[b].score })
-	out := make([]Food, 0, min(limit, len(hits)))
+	out := make([]Found, 0, min(limit, len(hits)))
 	for _, h := range hits[:min(limit, len(hits))] {
-		out = append(out, c.list[h.i])
+		out = append(out, Found{Food: c.list[h.i], Match: math.Round(min(h.score, wholeWord)*100) / 100})
 	}
 	return out, nil
 }

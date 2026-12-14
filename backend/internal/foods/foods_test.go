@@ -44,6 +44,14 @@ func TestSearchFindsCommonFood(t *testing.T) {
 			t.Errorf("%q gave %v, want %q first", query, names, want)
 		}
 	}
+	if got, _ := Search("31103010", 5); len(got) != 1 || got[0].Match != 1 {
+		t.Errorf("the id found %v", got)
+	}
+	exact, _ := Search("гречка варёная", 5)
+	loose, _ := Search("запеканка гречневая по-деревенски", 5)
+	if len(exact) == 0 || exact[0].Match < 0.95 || (len(loose) > 0 && loose[0].Match >= 0.45) {
+		t.Errorf("the exact name %v, a loose one %v", exact, loose)
+	}
 	if got, _ := Search("щщщщщ", 5); len(got) != 0 {
 		t.Errorf("nonsense found %v", got[0].Name)
 	}
