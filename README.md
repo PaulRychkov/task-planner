@@ -31,6 +31,7 @@ task-planner/
 │   ├── app.go          bindings, closing and the second launch
 │   └── lifecycle.go    launch arguments and the saved mode
 ├── android/            Kotlin wrapper: WebView, foreground service, self-restore, permission checks
+├── backend/tools/foods/ builds the embedded food table from the USDA files
 ├── uitest/             Playwright tests of the UI on a desktop and a phone screen
 ├── deploy/             Android build script
 └── docker-compose.yml  PostgreSQL 16 (port 5433) and the backend (port 8081)
@@ -97,7 +98,7 @@ The desktop client uses `http://localhost:8081`, or `TASKS_API_URL` when it is s
 
 REST `/api/v1` (snake_case JSON, errors as `{"error":{"code","message"}}`): CRUD of `/topics` and `/tasks`; `GET /occurrences?from&to&status&task_id`; `POST /occurrences/{id}/complete|skip`; `POST /tasks/{id}/reschedule-missed`; `GET /plans/{date}`; `PUT /plans/{date}/items`; `POST /plans/{date}/commit`; `GET /calendar.ics`; `GET /healthz`.
 
-Sport, nutrition, body and goals are records with a kind, a date and a JSON body: `/records/{program|exercise|workout|meal|dish|body|goal|profile}` (list with `from`, `to`, `limit`; create, read, replace, delete). Summaries: `GET /sport/summary`, `/sport/exercises`, `/sport/types`, `POST /sport/measured` for a workout from a band, `GET /nutrition/overview?from&to`, `/nutrition/dishes?order=`, `/nutrition/catalog`, `GET /body`, `GET /goals`, `GET /days?from&to` for the calendar, `GET /features` and `PUT /features/{key}` for the checkboxes.
+Sport, nutrition, body and goals are records with a kind, a date and a JSON body: `/records/{program|exercise|workout|meal|dish|body|goal|profile}` (list with `from`, `to`, `limit`; create, read, replace, delete). Summaries: `GET /sport/summary`, `/sport/exercises`, `/sport/types`, `POST /sport/measured` for a workout from a band, `GET /nutrition/overview?from&to`, `/nutrition/dishes?order=`, `/nutrition/catalog`, `/nutrition/foods?q=` (6800 foods by English or Russian name), `GET /body`, `GET /goals`, `GET /days?from&to` for the calendar, `GET /features` and `PUT /features/{key}` for the checkboxes.
 
 Sync: `GET /api/v1/sync/changes?since=` returns the rows changed after the cursor, `POST /api/v1/sync/changes` takes the rows of a device. The latest `updated_at` wins and deletions travel as tombstones. `missed` is set automatically, so it never replaces a completed, skipped or moved occurrence, and a completion made offline replaces it. A device that is connected for the first time reads the server before it sends its own rows. While a server is set, the phone leaves generating and closing of occurrences to it.
 

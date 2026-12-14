@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/PaulRychkov/task-planner/backend/internal/foods"
 	"github.com/PaulRychkov/task-planner/backend/internal/models"
 )
 
@@ -17,6 +18,8 @@ const (
 	findingsLimit = 8
 	dishKcalLeast = 50
 	trainedWithin = 14
+
+	enoughKnown = 0.7
 )
 
 var mealKinds = []string{"breakfast", "lunch", "dinner", "snack"}
@@ -31,10 +34,25 @@ type FoodItem struct {
 
 func (f *FoodItem) normalize() error {
 	if f.Name = strings.TrimSpace(f.Name); f.Name == "" {
+		if food, ok := foods.Get(f.FoodID); ok {
+			f.Name = food.Name
+		}
+	}
+	if f.Name == "" {
 		return invalid("a food item needs a name")
 	}
 	if f.Grams < 0 || f.Grams > 5000 {
 		return invalid("grams of %s must be from 0 to 5000", f.Name)
+	}
+	if f.FoodID != "" && len(f.Nutrients) == 0 {
+		food, ok := foods.Get(f.FoodID)
+		if !ok {
+			return invalid("unknown food %q", f.FoodID)
+		}
+		if f.Grams == 0 {
+			return invalid("%s needs its weight in grams", f.Name)
+		}
+		f.Nutrients, f.Basis = food.For(f.Grams), foods.Source
 	}
 	clean := map[string]float64{}
 	for key, v := range f.Nutrients {
@@ -139,6 +157,7 @@ type NutrientView struct {
 	Average float64 `json:"average"`
 	Target  float64 `json:"target"`
 	Status  string  `json:"status"`
+	Known   float64 `json:"known"`
 	From    []Share `json:"from"`
 }
 
@@ -231,6 +250,7 @@ func fullDays(days []DayFood) map[models.Date]bool {
 
 func (o *Overview) average(counted map[models.Date]bool, meals []entry[Meal]) {
 	total := map[string]float64{}
+	energy := map[string]float64{}
 	sources := map[string]map[string]float64{}
 	for _, m := range meals {
 		if !counted[*m.Date] {
@@ -239,6 +259,7 @@ func (o *Overview) average(counted map[models.Date]bool, meals []entry[Meal]) {
 		for _, it := range m.Value.Items {
 			for key, v := range it.Nutrients {
 				total[key] += v
+				energy[key] += it.Nutrients["kcal"]
 				if sources[key] == nil {
 					sources[key] = map[string]float64{}
 				}
@@ -254,11 +275,17 @@ func (o *Overview) average(counted map[models.Date]bool, meals []entry[Meal]) {
 		if !known {
 			continue
 		}
-		view := NutrientView{Nutrient: n, Average: round1(all / float64(o.LoggedDays)), Target: o.Targets.Values[n.Key], From: biggest(sources[n.Key], all)}
+		view := NutrientView{Nutrient: n, Average: average(all, o.LoggedDays), Target: o.Targets.Values[n.Key], Known: 1, From: biggest(sources[n.Key], all)}
+		if total["kcal"] > 0 {
+			view.Known = math.Round(energy[n.Key]/total["kcal"]*100) / 100
+		}
 		if n.Kind == KindInfo {
 			view.Target = 0
 		}
 		view.Status = verdict(n, view.Average, view.Target)
+		if view.Known < enoughKnown && view.Status != "high" {
+			view.Status = ""
+		}
 		o.Nutrients = append(o.Nutrients, view)
 		if f, ok := view.finding(); ok {
 			o.Findings = append(o.Findings, f)
@@ -267,6 +294,14 @@ func (o *Overview) average(counted map[models.Date]bool, meals []entry[Meal]) {
 	if len(o.Findings) > findingsLimit {
 		o.Findings = o.Findings[:findingsLimit]
 	}
+}
+
+func average(all float64, days int) float64 {
+	v := all / float64(days)
+	if v < 1 {
+		return math.Round(v*100) / 100
+	}
+	return round1(v)
 }
 
 func biggest(parts map[string]float64, all float64) []Share {

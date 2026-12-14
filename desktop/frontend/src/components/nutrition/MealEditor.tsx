@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { atTime, clock, num, wellness } from '../../wellness'
 import type { DishView, FoodItem, Meal, RecordRow } from '../../wellness'
 import { Chip, Fail, failText, Modal, NumberInput, Stepper } from '../wellness/ui'
+import FoodSearch from './FoodSearch'
 import { MEAL_KINDS } from './MealCard'
 
 const FIELDS: { key: string; title: string }[] = [
@@ -86,6 +87,7 @@ export default function MealEditor({ date, record, preset, onClose, onSaved }: P
     setItems([...items, ...d.items])
     if (!photo) setPhoto(d.photo)
   }
+  const add = useCallback((item: FoodItem) => setItems((now) => [...now, item]), [])
   const run = async (action: () => Promise<unknown>) => {
     try {
       await action()
@@ -176,7 +178,8 @@ export default function MealEditor({ date, record, preset, onClose, onSaved }: P
               onRemove={() => setItems(items.filter((_, j) => j !== i))}
             />
           ))}
-          <button type="button" data-testid="meal-item-add" className="btn-outline" onClick={() => setItems([...items, { name: '', grams: 100, nutrients: {} }])}>
+          <FoodSearch onPick={add} onFail={setError} />
+          <button type="button" data-testid="meal-item-add" className="btn-outline" onClick={() => add({ name: '', grams: 100, nutrients: {} })}>
             <Plus size={16} /> Продукт вручную
           </button>
         </div>

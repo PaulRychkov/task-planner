@@ -55,6 +55,22 @@ test('a meal is added by hand with decimals and broken down product by product',
   await noSideScroll(page)
 })
 
+test('a product is found by its name and brings its nutrients', async ({ page }) => {
+  await page.goto('/')
+  await openSection(page, 'nutrition')
+  await page.getByTestId('meal-add').click()
+  await page.getByTestId('food-search').fill('куриную грудку')
+  await expect(page.getByTestId('food-hit').first()).toContainText('Куриная грудка запечённая')
+  await shot(page, 'food-search')
+  await page.getByTestId('food-hit').first().click()
+  await expect(page.getByTestId('meal-item').getByPlaceholder('Продукт')).toHaveValue('Куриная грудка запечённая')
+  await page.getByTestId('meal-save').click()
+  const card = page.getByTestId('meal-card')
+  await card.getByLabel('Разбор').click()
+  await expect(card.getByTestId('meal-table')).toContainText('Куриная грудка')
+  await noSideScroll(page)
+})
+
 test('the diet is judged over days and dishes are sorted by what is useful', async ({ page, request }) => {
   for (const shift of [-3, -2, -1]) {
     await save(request, 'meal', oatmeal, day(shift), `${day(shift)}T03:00:00Z`)

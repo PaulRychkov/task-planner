@@ -1,0 +1,68 @@
+package foods
+
+import "testing"
+
+func TestTheTableIsComplete(t *testing.T) {
+	c, err := load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.list) < 6000 || len(c.russian) < 400 {
+		t.Fatalf("%d foods, %d with a russian name", len(c.list), len(c.russian))
+	}
+	for _, i := range c.russian {
+		f := c.list[i]
+		if _, ok := f.Per100["kcal"]; !ok {
+			t.Errorf("%s has no energy", f.Name)
+		}
+		energy := f.Per100["protein"]*4 + f.Per100["carbs"]*4 + f.Per100["fat"]*9 + f.Per100["alcohol"]*7
+		if diff := energy - f.Per100["kcal"]; diff > 100+f.Per100["fiber"]*4 || diff < -80 {
+			t.Errorf("%s: %.0f kcal, %.0f by macronutrients", f.Name, f.Per100["kcal"], energy)
+		}
+	}
+}
+
+func TestSearchFindsCommonFood(t *testing.T) {
+	for query, want := range map[string]string{
+		"гречка": "Гречка варёная", "гречку": "Гречка варёная", "куриную грудку": "Куриная грудка запечённая", "творог": "Творог 9%",
+		"творог 5%": "Творог зернёный 5%", "банан": "Банан", "два банана": "Банан", "яйца": "Яйцо варёное", "чай": "Чай чёрный",
+		"овсянка": "Овсянка на воде", "овсянка на молоке": "Овсянка на молоке", "борщ": "Борщ с мясом и сметаной", "плов": "Плов",
+		"рис": "Рис белый варёный", "сёмга": "Лосось запечённый", "семга запеченная": "Лосось запечённый", "пельмени": "Пельмени варёные",
+		"шаурма": "Шаурма с курицей", "кофе": "Кофе чёрный", "капучино": "Капучино", "протеин": "Сывороточный протеин",
+		"Kefir": "Кефир", "banana raw": "Банан", "buckwheat groats no added fat": "Гречка варёная", "огурцы": "Огурец", "хлеб": "Хлеб белый",
+		"сырники": "Сырники", "котлета": "Котлета домашняя", "рис сухой": "Рис белый сухой", "гречка сухая": "Гречка сухая", "арахисовая паста": "Арахисовая паста",
+	} {
+		got, err := Search(query, 5)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) == 0 || got[0].Name != want {
+			names := []string{}
+			for _, f := range got {
+				names = append(names, f.Name)
+			}
+			t.Errorf("%q gave %v, want %q first", query, names, want)
+		}
+	}
+	if got, _ := Search("щщщщщ", 5); len(got) != 0 {
+		t.Errorf("nonsense found %v", got[0].Name)
+	}
+}
+
+func TestPortionScalesNutrients(t *testing.T) {
+	egg, ok := Get("31103010")
+	if !ok {
+		t.Fatal("no egg")
+	}
+	two := egg.For(100)
+	if two["protein"] < 11 || two["protein"] > 14 || egg.For(50)["protein"] > two["protein"]/2+0.1 {
+		t.Errorf("egg: %v", two["protein"])
+	}
+	berry, _ := Get("63203010")
+	if v := berry.Per100["flavonoids"]; v < 150 || v > 200 {
+		t.Errorf("blueberry flavonoids %v", v)
+	}
+	if cola, _ := Get("92410310"); cola.Per100["added_sugar"] < 8 {
+		t.Errorf("cola added sugar %v", cola.Per100["added_sugar"])
+	}
+}

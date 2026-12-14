@@ -431,3 +431,38 @@ func TestDeletedRecordLeavesATombstone(t *testing.T) {
 		t.Fatalf("second delete: %v", err)
 	}
 }
+
+func TestFoodFromTheTableFillsItsNutrients(t *testing.T) {
+	m := Meal{Items: []FoodItem{{FoodID: "63107010", Grams: 120}}}
+	if err := m.Normalize(); err != nil {
+		t.Fatal(err)
+	}
+	if m.Title != "Банан" || m.Total["kcal"] < 100 || m.Total["kcal"] > 115 || m.Total["potassium"] < 400 {
+		t.Errorf("banana: %q %v", m.Title, m.Total)
+	}
+	unknown := Meal{Items: []FoodItem{{FoodID: "nothing", Name: "x", Grams: 10}}}
+	if unknown.Normalize() == nil {
+		t.Error("an unknown food passed")
+	}
+}
+
+func TestPartlyKnownNutrientGivesNoAlarm(t *testing.T) {
+	day := models.NewDate(2026, time.December, 10)
+	o := Overview{LoggedDays: 1, Targets: Targets{Values: map[string]float64{"iron": 8, "salt": 5}}}
+	meal := Meal{Items: []FoodItem{
+		{Name: "a", Nutrients: map[string]float64{"kcal": 300, "iron": 1, "salt": 9}},
+		{Name: "b", Nutrients: map[string]float64{"kcal": 1700}},
+	}}
+	o.average(map[models.Date]bool{day: true}, []entry[Meal]{{Record: models.Record{Date: &day}, Value: meal}})
+	for _, v := range o.Nutrients {
+		if v.Key == "iron" && (v.Status != "" || v.Known != 0.15) {
+			t.Errorf("iron: %+v", v)
+		}
+		if v.Key == "salt" && v.Status != "high" {
+			t.Errorf("salt: %+v", v)
+		}
+	}
+	if len(o.Findings) != 1 || o.Findings[0].Key != "salt" {
+		t.Errorf("findings: %+v", o.Findings)
+	}
+}

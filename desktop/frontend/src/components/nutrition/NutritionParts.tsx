@@ -27,6 +27,7 @@ const HEADLINE: { key: string; title: string }[] = [
 
 const off = (status: string) => status === 'high' || status === 'low'
 const fine = (v: number) => (v < 10 ? 1 : 0)
+const FULLY_KNOWN = 0.95
 
 function NutrientRow({ n }: { n: NutrientView }) {
   return (
@@ -38,6 +39,7 @@ function NutrientRow({ n }: { n: NutrientView }) {
           {n.target > 0 && ` / ${n.kind === 'max' ? 'до ' : ''}${num(n.target, fine(n.target))}`} {n.unit}
         </span>
       </div>
+      {n.known < FULLY_KNOWN && <div className="mb-1 text-xs text-muted">известно для {Math.round(n.known * 100)}% еды</div>}
       {n.target > 0 && <Bar value={n.average} target={n.target} tone={off(n.status) ? 'bad' : n.status === 'ok' ? 'ok' : 'plain'} />}
     </div>
   )

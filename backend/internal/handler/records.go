@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/PaulRychkov/task-planner/backend/internal/foods"
 	"github.com/PaulRychkov/task-planner/backend/internal/models"
 	"github.com/PaulRychkov/task-planner/backend/internal/wellness"
 )
@@ -38,10 +39,11 @@ func (h *Handler) wellnessRoutes(api *gin.RouterGroup) {
 	api.POST("/sport/measured", h.measuredWorkout)
 
 	api.GET("/nutrition/catalog", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"nutrients": wellness.Nutrients, "orders": wellness.DishOrders})
+		c.JSON(http.StatusOK, gin.H{"nutrients": wellness.Nutrients, "orders": wellness.DishOrders, "source": foods.Source})
 	})
 	api.GET("/nutrition/overview", h.nutritionOverview)
 	api.GET("/nutrition/dishes", h.dishes)
+	api.GET("/nutrition/foods", h.foods)
 
 	api.GET("/body", h.body)
 	api.GET("/goals", h.goals)
@@ -208,6 +210,12 @@ func (h *Handler) dishes(c *gin.Context) {
 	}
 	limit, _ := strconv.Atoi(c.Query("limit"))
 	out, err := h.wellness.Dishes(c.Request.Context(), c.Query("order"), from, to, limit)
+	h.answer(c, out, err)
+}
+
+func (h *Handler) foods(c *gin.Context) {
+	limit, _ := strconv.Atoi(c.Query("limit"))
+	out, err := foods.Search(c.Query("q"), limit)
 	h.answer(c, out, err)
 }
 

@@ -150,6 +150,14 @@ export interface FoodItem {
   nutrients: Nutrients
 }
 
+export interface FoodHit {
+  id: string
+  name: string
+  english?: string
+  portions?: { name: string; grams: number }[]
+  per_100: Nutrients
+}
+
 export interface Meal {
   title: string
   kind: '' | 'breakfast' | 'lunch' | 'dinner' | 'snack'
@@ -175,6 +183,7 @@ export interface NutrientView extends NutrientDef {
   average: number
   target: number
   status: '' | 'ok' | 'low' | 'bit_low' | 'high'
+  known: number
   from: { name: string; share: number }[]
 }
 
@@ -318,6 +327,7 @@ export const wellness = {
   exercises: () => request<ExerciseGroup[]>('GET', '/api/v1/sport/exercises'),
 
   catalog: () => request<{ nutrients: NutrientDef[]; orders: DishOrder[] }>('GET', '/api/v1/nutrition/catalog'),
+  foods: (q: string, limit: number) => request<FoodHit[]>('GET', '/api/v1/nutrition/foods' + query({ q, limit })),
   overview: (from: string, to: string) => request<Overview>('GET', '/api/v1/nutrition/overview' + query({ from, to })),
   dishes: (order: string, from?: string, limit?: number) =>
     request<DishView[]>('GET', '/api/v1/nutrition/dishes' + query({ order, from, limit })),
