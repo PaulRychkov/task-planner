@@ -238,7 +238,7 @@ func TestALongHistoryArrivesInPagesAndResumesAfterABreak(t *testing.T) {
 	server, phone := openService(t, t.TempDir()), openService(t, dir)
 	first := yesterdayOccurrence(t, server)
 	const days = 350
-	written := time.Now().UTC().Truncate(time.Second).Add(time.Minute)
+	written := time.Now().UTC().Truncate(time.Second).Add(-time.Hour)
 	for i := 2; i <= days; i++ {
 		occ := models.TaskOccurrence{
 			ID: uuid.New(), TaskID: first.TaskID, Date: first.Date.AddDays(-i), Status: models.OccurrencePending,
