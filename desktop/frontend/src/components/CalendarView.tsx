@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, FastForward } from 'lucide-react'
 import { api } from '../api'
 import type { Occurrence } from '../types'
@@ -7,6 +7,9 @@ import {
   sameMonth, startOfWeekISO, todayISO, WEEKDAYS_SHORT, weekdayOf,
 } from '../lib/dates'
 import OccurrenceChip, { statusStyles } from './OccurrenceChip'
+import { wellness, type DaySummary } from '../wellness'
+import type { FeatureSwitches } from '../features'
+import DayRecords, { DayMarks } from './wellness/DayRecords'
 
 type Mode = 'month' | 'week' | 'day'
 
@@ -15,13 +18,15 @@ const MODE_LABELS: Record<Mode, string> = { month: 'Месяц', week: 'Неде
 const RESCHEDULE_LOOKBACK_DAYS = 60
 
 interface Props {
+  features: FeatureSwitches
   onDataChanged: () => Promise<void> | void
 }
 
-export default function CalendarView({ onDataChanged }: Props) {
+export default function CalendarView({ features, onDataChanged }: Props) {
   const [mode, setMode] = useState<Mode>('month')
   const [anchor, setAnchor] = useState(todayISO())
   const [occs, setOccs] = useState<Occurrence[]>([])
+  const [days, setDays] = useState<Map<string, DaySummary>>(new Map())
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [popupDate, setPopupDate] = useState<string | null>(null)
@@ -49,6 +54,19 @@ export default function CalendarView({ onDataChanged }: Props) {
   useEffect(() => {
     void load()
   }, [load])
+
+  const loadDays = useCallback(async () => {
+    try {
+      const list = await wellness.days(range[0], range[1])
+      setDays(new Map(list.map((d) => [d.date, d])))
+    } catch {
+      setDays(new Map())
+    }
+  }, [range, features.list])
+
+  useEffect(() => {
+    void loadDays()
+  }, [loadDays])
 
   const byDate = useMemo(() => {
     const map = new Map<string, Occurrence[]>()
@@ -161,17 +179,23 @@ export default function CalendarView({ onDataChanged }: Props) {
       )}
 
       {mode === 'month' && (
-        <MonthGrid anchor={anchor} byDate={byDate} onPickDay={setPopupDate} onOpenDay={(d) => { setAnchor(d); setMode('day') }} />
+        <MonthGrid anchor={anchor} byDate={byDate} days={days} onPickDay={setPopupDate} onOpenDay={(d) => { setAnchor(d); setMode('day') }} />
       )}
       {mode === 'week' && (
-        <WeekGrid anchor={anchor} byDate={byDate} onComplete={complete} onSkip={skip} onOpenDay={(d) => { setAnchor(d); setMode('day') }} />
+        <WeekGrid anchor={anchor} byDate={byDate} days={days} onComplete={complete} onSkip={skip} onOpenDay={(d) => { setAnchor(d); setMode('day') }} />
       )}
-      {mode === 'day' && <DayTimeline date={anchor} occurrences={byDate.get(anchor) ?? []} onComplete={complete} onSkip={skip} />}
+      {mode === 'day' && (
+        <>
+          <DayRecords key={anchor} date={anchor} day={days.get(anchor)} features={features} onChanged={() => void loadDays()} />
+          <DayTimeline date={anchor} occurrences={byDate.get(anchor) ?? []} onComplete={complete} onSkip={skip} />
+        </>
+      )}
 
       {popupDate && (
         <DayPopup
           date={popupDate}
           occurrences={byDate.get(popupDate) ?? []}
+          records={<DayRecords date={popupDate} day={days.get(popupDate)} features={features} onChanged={() => void loadDays()} />}
           busy={busy}
           onComplete={complete}
           onSkip={skip}
@@ -199,6 +223,7 @@ function isTimed(o: Occurrence): boolean {
 interface DayPopupProps {
   date: string
   occurrences: Occurrence[]
+  records: ReactNode
   busy: boolean
   onComplete: (o: Occurrence) => void
   onSkip: (o: Occurrence) => void
@@ -207,7 +232,7 @@ interface DayPopupProps {
   onClose: () => void
 }
 
-function DayPopup({ date, occurrences, busy, onComplete, onSkip, onProgress, onOpenDay, onClose }: DayPopupProps) {
+function DayPopup({ date, occurrences, records, busy, onComplete, onSkip, onProgress, onOpenDay, onClose }: DayPopupProps) {
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/30 p-3 md:p-4" onClick={onClose}>
       <div
@@ -221,6 +246,7 @@ function DayPopup({ date, occurrences, busy, onComplete, onSkip, onProgress, onO
           </button>
           <button className="btn-ghost ml-1 py-1" onClick={onClose}>✕</button>
         </div>
+        <div className="mb-4 empty:hidden">{records}</div>
         {occurrences.length === 0 && <div className="py-6 text-center text-sm text-muted">На этот день задач нет.</div>}
         <div className="space-y-2">
           {occurrences.map((o) => {
@@ -282,6 +308,7 @@ function DayPopup({ date, occurrences, busy, onComplete, onSkip, onProgress, onO
 interface GridProps {
   anchor: string
   byDate: Map<string, Occurrence[]>
+  days: Map<string, DaySummary>
   onComplete: (o: Occurrence) => void
   onSkip: (o: Occurrence) => void
   onOpenDay: (date: string) => void
@@ -290,11 +317,12 @@ interface GridProps {
 interface MonthGridProps {
   anchor: string
   byDate: Map<string, Occurrence[]>
+  days: Map<string, DaySummary>
   onPickDay: (date: string) => void
   onOpenDay: (date: string) => void
 }
 
-function MonthGrid({ anchor, byDate, onPickDay, onOpenDay }: MonthGridProps) {
+function MonthGrid({ anchor, byDate, days, onPickDay, onOpenDay }: MonthGridProps) {
   const cells = monthGrid(anchor)
   const today = todayISO()
   return (
@@ -316,8 +344,9 @@ function MonthGrid({ anchor, byDate, onPickDay, onOpenDay }: MonthGridProps) {
           return (
             <div
               key={date}
+              data-testid={`cell-${date}`}
               onClick={() => onPickDay(date)}
-              className={`min-h-[88px] border-b border-r border-slate-100 p-1.5 cursor-pointer transition-colors hover:bg-primary/5 ${
+              className={`min-h-[88px] min-w-0 border-b border-r border-slate-100 p-1.5 cursor-pointer transition-colors hover:bg-primary/5 ${
                 inMonth ? '' : 'bg-slate-50/50'
               }`}
             >
@@ -330,6 +359,7 @@ function MonthGrid({ anchor, byDate, onPickDay, onOpenDay }: MonthGridProps) {
                 {Number(date.slice(8))}
               </div>
               <div className="space-y-1">
+                <DayMarks day={days.get(date)} short />
                 {timed.map((o) => (
                   <div
                     key={o.id}
@@ -361,14 +391,14 @@ function MonthGrid({ anchor, byDate, onPickDay, onOpenDay }: MonthGridProps) {
   )
 }
 
-function WeekGrid({ anchor, byDate, onComplete, onSkip, onOpenDay }: GridProps) {
+function WeekGrid({ anchor, byDate, days, onComplete, onSkip, onOpenDay }: GridProps) {
   const start = startOfWeekISO(anchor)
-  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i))
+  const week = Array.from({ length: 7 }, (_, i) => addDays(start, i))
   const today = todayISO()
   return (
     <div className="card overflow-hidden">
       <div className="grid grid-cols-1 md:grid-cols-7">
-        {days.map((date, i) => {
+        {week.map((date, i) => {
           const list = byDate.get(date) ?? []
           return (
             <div key={date} className="border-b border-slate-100 last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0">
@@ -389,6 +419,7 @@ function WeekGrid({ anchor, byDate, onComplete, onSkip, onOpenDay }: GridProps) 
                 )}
               </button>
               <div className="space-y-1 p-1.5 md:min-h-[320px]">
+                <DayMarks day={days.get(date)} />
                 {list.map((o) => (
                   <OccurrenceChip key={o.id} occurrence={o} onComplete={onComplete} onSkip={onSkip} />
                 ))}

@@ -32,7 +32,7 @@ async function base(): Promise<string> {
         return baseURL
       }
     } catch {
-      /* dev-сервер без бэкенда на том же origin */
+      baseURL = null
     }
   }
   baseURL = 'http://localhost:8081'
@@ -47,7 +47,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const url = (await base()) + path
   const res = await fetch(url, {
     method,

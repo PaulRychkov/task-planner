@@ -8,6 +8,10 @@ Task planner for Windows and Android: a headless Go service owns the tasks, a Wa
 - Moving missed occurrences with a shift of the whole repetition chain.
 - Day plan with a commit, effort in minutes, priority, fixed time and reminders.
 - Events: `activity_kind` says how the time of a task counts in the activity log (`useful`, the default; `unplanned` for needed time that is not work, such as the road; `rest`), `confirm_start` makes the bot ask yes/no whether a fixed-time event has really started, and `measured_by` (`workout` or empty) says that the real start and end come from workouts recorded by the band. `confirm_start` and `measured_by` need `start_time_minutes` and are cleared when the time is removed.
+- Sport: a program by days, muscle groups and exercises (a cycle or fixed weekdays), the forecast of the next workouts, the history as a list and in the calendar, sets per group for a week, working weights on average or for each set. A workout measured by a band is joined with the one entered by hand.
+- Nutrition: meals split into products with calories, macros, fibre, vitamins, minerals, salt, flavonoids and other antioxidants; targets from the body figures and the goals; the diet judged over a period and not only for a day; dishes sorted by what is useful to know (most caloric, weakest, best in protein or fibre, saltiest and so on).
+- Body and goals: weight, height, body fat, lean mass without creatine water, energy expenditure; goals that follow a measured figure and keep a log, written by the user or by the bot.
+- Checkboxes switch every section and its parts on and off; the choice is shared by all devices.
 - Desktop app that stays in the background: the close button hides the window, a scheduled task starts the app again when it is not running, and one instance is kept per user.
 - Android app with its own copy of the data: it works offline and syncs with the server both ways. A foreground service shows what is left for today; an alarm, a periodic system job and a boot receiver bring it back after a kill, a reboot or an update.
 - Three modes on both platforms, in the "App" view. By default the app always restores itself. With "Do not restore" switched on, closing asks for confirmation and then the app stays closed, while the data goes on syncing in the background. "Turn off completely" stops everything until the app is opened again.
@@ -18,15 +22,16 @@ Task planner for Windows and Android: a headless Go service owns the tasks, a Wa
 task-planner/
 ├── backend/            Go service: REST, MCP, occurrence generator, outbox relay
 │   ├── cmd/tasks/      entry point
-│   ├── internal/       config, handler, service, repository, models, kafka, syncer
+│   ├── internal/       config, handler, service, repository, models, kafka, syncer, wellness (sport, nutrition, body, goals)
 │   ├── migrations/     SQL migrations (golang-migrate, embedded)
 │   ├── mobile/         gomobile package: the service on SQLite for the phone
 │   └── Dockerfile      multi-stage build
 ├── desktop/            Wails v2 client
-│   ├── frontend/       React, TypeScript, Tailwind UI: calendar, tasks, topics, statistics, app modes
+│   ├── frontend/       React, TypeScript, Tailwind UI: calendar, tasks, sport, nutrition, goals, topics, statistics, app modes
 │   ├── app.go          bindings, closing and the second launch
 │   └── lifecycle.go    launch arguments and the saved mode
 ├── android/            Kotlin wrapper: WebView, foreground service, self-restore, permission checks
+├── uitest/             Playwright tests of the UI on a desktop and a phone screen
 ├── deploy/             Android build script
 └── docker-compose.yml  PostgreSQL 16 (port 5433) and the backend (port 8081)
 ```
@@ -92,6 +97,8 @@ The desktop client uses `http://localhost:8081`, or `TASKS_API_URL` when it is s
 
 REST `/api/v1` (snake_case JSON, errors as `{"error":{"code","message"}}`): CRUD of `/topics` and `/tasks`; `GET /occurrences?from&to&status&task_id`; `POST /occurrences/{id}/complete|skip`; `POST /tasks/{id}/reschedule-missed`; `GET /plans/{date}`; `PUT /plans/{date}/items`; `POST /plans/{date}/commit`; `GET /calendar.ics`; `GET /healthz`.
 
+Sport, nutrition, body and goals are records with a kind, a date and a JSON body: `/records/{program|exercise|workout|meal|dish|body|goal|profile}` (list with `from`, `to`, `limit`; create, read, replace, delete). Summaries: `GET /sport/summary`, `/sport/exercises`, `/sport/types`, `POST /sport/measured` for a workout from a band, `GET /nutrition/overview?from&to`, `/nutrition/dishes?order=`, `/nutrition/catalog`, `GET /body`, `GET /goals`, `GET /days?from&to` for the calendar, `GET /features` and `PUT /features/{key}` for the checkboxes.
+
 Sync: `GET /api/v1/sync/changes?since=` returns the rows changed after the cursor, `POST /api/v1/sync/changes` takes the rows of a device. The latest `updated_at` wins and deletions travel as tombstones. `missed` is set automatically, so it never replaces a completed, skipped or moved occurrence, and a completion made offline replaces it. A device that is connected for the first time reads the server before it sends its own rows. While a server is set, the phone leaves generating and closing of occurrences to it.
 
 ## MCP
@@ -107,6 +114,9 @@ cd backend
 go test ./...
 cd ..\desktop
 go test .
+cd frontend; npm run build
+cd ..\..\uitest
+npx playwright test
 ```
 
-Covered: all kinds of recurrence, moving missed occurrences, the day plan, the outbox relay with a mock producer, REST handlers, the phone package with a real sync server, launch arguments and the saved mode of the desktop app.
+Covered: all kinds of recurrence, moving missed occurrences, the day plan, the outbox relay with a mock producer, REST handlers, the phone package with a real sync server, launch arguments and the saved mode of the desktop app. The UI tests run the built frontend against the service on an empty SQLite database, on a laptop and on a phone screen.

@@ -1,5 +1,7 @@
 import { AlertTriangle, CheckCircle2, HelpCircle, RefreshCw, XCircle } from 'lucide-react'
-import { androidHost, usePhoneChecks, type LifecycleControl, type PhoneCheck } from '../lifecycle'
+import { androidHost, hasLifecycle, usePhoneChecks, type LifecycleControl, type PhoneCheck } from '../lifecycle'
+import type { FeatureSwitches } from '../features'
+import FeaturesSection from './FeaturesSection'
 
 function CheckIcon({ state }: { state: PhoneCheck['state'] }) {
   if (state === 'ok') return <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-success" />
@@ -43,13 +45,10 @@ function PhoneChecks() {
   )
 }
 
-export default function AppView({ lifecycle }: { lifecycle: LifecycleControl }) {
+function Lifecycle({ lifecycle }: { lifecycle: LifecycleControl }) {
   const { selfRestore, change, ask, close } = lifecycle
   const closing = androidHost ? 'смахнуть или закрыть приложение' : 'нажать крестик'
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-4 p-4 md:p-6">
-      <h1 className="text-xl font-semibold">Приложение</h1>
-      <PhoneChecks />
       <section data-testid="app-section" className="card p-4">
         <label className="flex cursor-pointer items-start gap-3">
           <input
@@ -81,6 +80,16 @@ export default function AppView({ lifecycle }: { lifecycle: LifecycleControl }) 
           </button>
         </div>
       </section>
+  )
+}
+
+export default function AppView({ lifecycle, features }: { lifecycle: LifecycleControl; features: FeatureSwitches }) {
+  return (
+    <div className="mx-auto flex max-w-2xl flex-col gap-4 p-4 md:p-6">
+      <h1 className="text-xl font-semibold">Приложение</h1>
+      <FeaturesSection features={features} />
+      <PhoneChecks />
+      {hasLifecycle && <Lifecycle lifecycle={lifecycle} />}
     </div>
   )
 }
