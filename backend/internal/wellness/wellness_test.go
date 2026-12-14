@@ -144,13 +144,13 @@ func TestWorkoutKeepsTheOrderAndCountsSets(t *testing.T) {
 	r := save(t, s, models.RecordWorkout, "2026-03-11", Workout{Groups: []DoneGroup{
 		{Name: "Икры", Skipped: true, Sets: 4},
 		{Name: "Бицепс", Order: 2, Exercises: []DoneExercise{{Name: "Молоток", BySet: []WorkoutSet{{Weight: 12, Reps: 12}, {Weight: 14, Reps: 8}}}, {Name: "Скотт", Sets: 3, Weight: 25, Reps: 10}}},
-		{Name: "Квадрицепс", Order: 1, Sets: 6},
+		{Name: "Квадрицепс", Order: 1, Sets: 6, Exercises: []DoneExercise{{Name: "Жим ногами", Sets: 4, Weight: 120, Reps: 10}}},
 	}})
 	w := read[Workout](t, r)
 	if w.Title != "Тренировка" || w.Status != WorkoutConfirmed || w.Type != "strength" {
 		t.Fatalf("defaults %+v", w)
 	}
-	if w.Groups[0].Name != "Квадрицепс" || w.Groups[1].Name != "Бицепс" || w.Groups[1].Order != 2 || w.Groups[1].Sets != 5 {
+	if w.Groups[0].Name != "Квадрицепс" || w.Groups[1].Name != "Бицепс" || w.Groups[1].Order != 2 || w.Groups[1].Sets != 5 || w.Groups[0].Sets != 6 {
 		t.Fatalf("groups %+v", w.Groups)
 	}
 	if g := w.Groups[2]; !g.Skipped || g.Sets != 0 || g.Order != 0 {
@@ -160,7 +160,7 @@ func TestWorkoutKeepsTheOrderAndCountsSets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Last) != 2 || out.Last[0].Name != "Молоток" || out.Last[0].Weight != 14 || out.Last[0].Reps != 8 {
+	if len(out.Last) != 3 || out.Last[0].Name != "Жим ногами" || out.Last[1].Name != "Молоток" || out.Last[1].Weight != 14 || out.Last[1].Reps != 8 {
 		t.Fatalf("last results %+v", out.Last)
 	}
 	if out.Workouts != 1 || out.Streak != 1 {

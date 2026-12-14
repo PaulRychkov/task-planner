@@ -36,6 +36,28 @@ test('a planned workout is recorded with sets and weights and appears in the his
   await shot(page, 'calendar-day')
 })
 
+test('the stated number of sets stays when only some exercises are named', async ({ page, request }) => {
+  await save(request, 'workout', {
+    title: 'Бицепс',
+    type: 'strength',
+    status: 'confirmed',
+    groups: [{ name: 'Бицепс', order: 1, planned_sets: 6, sets: 6, exercises: [{ name: 'Молотки', sets: 3, weight: 14, reps: 12 }] }],
+  })
+  await page.goto('/')
+  await openSection(page, 'sport')
+  await page.getByTestId('tab-history').click()
+  const card = page.getByTestId('workout-card')
+  await expect(card).toContainText('6 подходов')
+  await card.getByRole('button').first().click()
+  const group = page.getByTestId('group-card')
+  await expect(group).toContainText('6 подходов')
+  await group.getByPlaceholder('Своё упражнение').fill('Паук')
+  await group.getByRole('button', { name: 'Добавить' }).click()
+  await expect(group).toContainText('6 подходов')
+  await group.getByLabel('Убрать упражнение').first().click()
+  await expect(group).toContainText('3 подхода')
+})
+
 test('a meal is added by hand with decimals and broken down product by product', async ({ page }) => {
   await page.goto('/')
   await openSection(page, 'nutrition')

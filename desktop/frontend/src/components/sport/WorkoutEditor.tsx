@@ -33,7 +33,15 @@ function fromPlan(p?: PlannedWorkout): Workout {
   }
 }
 
-const exerciseSets = (g: DoneGroup) => g.exercises.reduce((n, e) => n + (e.by_set?.length || e.sets), 0)
+const exerciseSets = (exercises: DoneExercise[]) => exercises.reduce((n, e) => n + (e.by_set?.length || e.sets), 0)
+
+function withExercises(g: DoneGroup, exercises: DoneExercise[]): DoneGroup {
+  const before = exerciseSets(g.exercises)
+  const after = exerciseSets(exercises)
+  const unnamed = before > 0 ? Math.max(0, g.sets - before) : 0
+  const sets = after === 0 ? g.sets : after < before ? after + unnamed : Math.max(after, before + unnamed)
+  return { ...g, exercises, sets }
+}
 
 function ExerciseRow({ exercise, weights, onChange, onRemove }: { exercise: DoneExercise; weights: boolean; onChange: (e: DoneExercise) => void; onRemove: () => void }) {
   const bySet = exercise.by_set ?? []
@@ -98,16 +106,16 @@ interface GroupProps {
 function GroupCard({ group, position, known, weights, first, last, onChange, onMove, onRemove }: GroupProps) {
   const [open, setOpen] = useState(group.exercises.length > 0)
   const [own, setOwn] = useState('')
-  const counted = exerciseSets(group)
+  const counted = exerciseSets(group.exercises)
   const names = new Set(group.exercises.map((e) => e.name.toLowerCase()))
   const add = (name: string) => {
     const last = known?.exercises.find((e) => e.name === name)?.last
     const left = Math.max(1, (group.planned_sets || group.sets || 3) - counted)
-    onChange({ ...group, exercises: [...group.exercises, { name, sets: last?.sets || Math.min(left, 4), weight: last?.weight ?? 0, reps: last?.reps ?? 0 }] })
+    onChange(withExercises(group, [...group.exercises, { name, sets: last?.sets || Math.min(left, 4), weight: last?.weight ?? 0, reps: last?.reps ?? 0 }]))
   }
   const toggle = (name: string) =>
     names.has(name.toLowerCase())
-      ? onChange({ ...group, exercises: group.exercises.filter((e) => e.name.toLowerCase() !== name.toLowerCase()) })
+      ? onChange(withExercises(group, group.exercises.filter((e) => e.name.toLowerCase() !== name.toLowerCase())))
       : add(name)
   return (
     <div data-testid="group-card" className={`rounded-2xl border border-slate-200 p-3 ${group.skipped ? 'opacity-60' : ''}`}>
@@ -124,7 +132,7 @@ function GroupCard({ group, position, known, weights, first, last, onChange, onM
           {group.name}
         </button>
         {!group.skipped && counted === 0 && <Stepper value={group.sets} max={40} onChange={(sets) => onChange({ ...group, sets })} />}
-        {!group.skipped && counted > 0 && <span className="text-sm font-semibold tabular-nums">{setsText(counted)}</span>}
+        {!group.skipped && counted > 0 && <span className="text-sm font-semibold tabular-nums">{setsText(Math.max(group.sets, counted))}</span>}
         {!!group.planned_sets && <span className="hidden text-xs text-muted sm:inline">план {group.planned_sets}</span>}
         <span className="flex flex-col">
           <button type="button" className="text-muted enabled:hover:text-primary-dark disabled:opacity-30" disabled={first} onClick={() => onMove(-1)} aria-label="Раньше">
@@ -145,8 +153,8 @@ function GroupCard({ group, position, known, weights, first, last, onChange, onM
               key={e.name}
               exercise={e}
               weights={weights}
-              onChange={(next) => onChange({ ...group, exercises: group.exercises.map((x, j) => (j === i ? next : x)) })}
-              onRemove={() => onChange({ ...group, exercises: group.exercises.filter((_, j) => j !== i) })}
+              onChange={(next) => onChange(withExercises(group, group.exercises.map((x, j) => (j === i ? next : x))))}
+              onRemove={() => onChange(withExercises(group, group.exercises.filter((_, j) => j !== i)))}
             />
           ))}
           <div className="flex flex-wrap gap-1.5">

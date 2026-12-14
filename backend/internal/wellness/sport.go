@@ -265,9 +265,7 @@ func (g *DoneGroup) normalize() error {
 		}
 		total += e.Sets
 	}
-	if total > 0 {
-		g.Sets = total
-	}
+	g.Sets = max(g.Sets, total)
 	if g.Sets < 0 || g.Sets > maxSets {
 		return invalid("sets of %s must be from 0 to %d", g.Name, maxSets)
 	}
