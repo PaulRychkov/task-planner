@@ -21,6 +21,7 @@ func main() {
 		return
 	}
 	if l.byUser() {
+		shareForeground()
 		if err := life.markStopped(false); err != nil {
 			log.Print(err)
 		}

@@ -76,6 +76,7 @@ func (a *App) secondLaunch(data options.SecondInstanceData) {
 	case l.byUser():
 		runtime.WindowShow(a.ctx)
 		runtime.WindowUnminimise(a.ctx)
+		activateWindow()
 		runtime.EventsEmit(a.ctx, resumedEvent)
 	}
 }
