@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { addDays, humanDate, todayISO, weekdayOf } from '../../lib/dates'
 import { num, plural, wellness } from '../../wellness'
@@ -72,6 +72,8 @@ export default function NutritionView({ features }: { features: FeatureSwitches 
   const [day, setDay] = useState<Overview | null>(null)
   const [overview, setOverview] = useState<Overview | null>(null)
   const [dishes, setDishes] = useState<DishView[]>([])
+  const [loaded, setLoaded] = useState('')
+  const turn = useRef(0)
   const [editing, setEditing] = useState<{ record?: RecordRow<Meal>; preset?: DishView } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const micro = features.on('nutrition.micro')
@@ -87,24 +89,39 @@ export default function NutritionView({ features }: { features: FeatureSwitches 
       .catch((e) => setError(failText(e)))
   }, [])
 
+  const page = tab === 'day' ? `day ${date}` : tab
+  const ready = loaded === page
+
   const load = useCallback(async () => {
+    const mine = ++turn.current
+    const show = (apply: () => void) => {
+      if (mine === turn.current) apply()
+    }
     try {
       if (tab === 'day') {
         const [m, o] = await Promise.all([wellness.list<Meal>('meal', date, date), wellness.overview(date, date)])
-        setMeals(m)
-        setDay(o)
+        show(() => {
+          setMeals(m)
+          setDay(o)
+        })
       } else if (tab === 'overview') {
-        setOverview(await wellness.overview(addDays(today, 1 - period), today))
+        const o = await wellness.overview(addDays(today, 1 - period), today)
+        show(() => setOverview(o))
       } else if (tab === 'dishes') {
-        setDishes(await wellness.dishes(order, undefined, DISHES_SHOWN))
+        const list = await wellness.dishes(order, undefined, DISHES_SHOWN)
+        show(() => setDishes(list))
       } else {
-        setMeals(await wellness.list<Meal>('meal'))
+        const list = await wellness.list<Meal>('meal')
+        show(() => setMeals(list))
       }
-      setError(null)
+      show(() => {
+        setLoaded(page)
+        setError(null)
+      })
     } catch (e) {
-      setError(failText(e))
+      show(() => setError(failText(e)))
     }
-  }, [tab, date, period, order, today])
+  }, [tab, date, period, order, today, page])
 
   useEffect(() => {
     void load()
@@ -160,10 +177,10 @@ export default function NutritionView({ features }: { features: FeatureSwitches 
               <ChevronRight size={18} />
             </button>
           </div>
-          {day && <Macros overview={day} />}
-          {meals.length === 0 && <Empty>За этот день ничего не записано.</Empty>}
-          {[...meals].reverse().map(card)}
-          {micro && day && meals.length > 0 && <NutrientGroups overview={day} title="Состав за день" />}
+          {ready && day && <Macros overview={day} />}
+          {ready && meals.length === 0 && <Empty>За этот день ничего не записано.</Empty>}
+          {ready && [...meals].reverse().map(card)}
+          {ready && micro && day && meals.length > 0 && <NutrientGroups overview={day} title="Состав за день" />}
         </>
       )}
 
@@ -201,7 +218,7 @@ export default function NutritionView({ features }: { features: FeatureSwitches 
             ))}
           </div>
           <p className="text-xs text-muted">{orders.find((o) => o.key === order)?.about}</p>
-          {dishes.length === 0 && <Empty>Блюда появятся из записанной еды.</Empty>}
+          {ready && dishes.length === 0 && <Empty>Блюда появятся из записанной еды.</Empty>}
           {dishes.map((d) => (
             <DishCard key={d.title} dish={d} order={order} defs={defs} micro={micro} onAdd={() => setEditing({ preset: d })} onStar={() => void star(d)} />
           ))}
@@ -210,8 +227,8 @@ export default function NutritionView({ features }: { features: FeatureSwitches 
 
       {tab === 'history' && (
         <>
-          {byDate.length === 0 && <Empty>История пуста.</Empty>}
-          {byDate.map(([d, list]) => (
+          {ready && byDate.length === 0 && <Empty>История пуста.</Empty>}
+          {ready && byDate.map(([d, list]) => (
             <section key={d} className="space-y-2">
               <h2 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                 {d && `${weekdayOf(d)}, ${humanDate(d)}`}

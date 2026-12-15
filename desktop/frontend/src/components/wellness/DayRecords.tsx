@@ -58,6 +58,7 @@ type Editing = { kind: 'workout'; record?: RecordRow<Workout>; planned?: Planned
 export default function DayRecords({ date, day, features, onChanged }: Props) {
   const [workouts, setWorkouts] = useState<RecordRow<Workout>[]>([])
   const [meals, setMeals] = useState<RecordRow<Meal>[]>([])
+  const [loaded, setLoaded] = useState(false)
   const [defs, setDefs] = useState<NutrientDef[]>([])
   const [editing, setEditing] = useState<Editing | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -75,6 +76,7 @@ export default function DayRecords({ date, day, features, onChanged }: Props) {
       setWorkouts(w)
       setMeals([...m].reverse())
       setDefs(c?.nutrients ?? [])
+      setLoaded(true)
       setError(null)
     } catch (e) {
       setError(failText(e))
@@ -107,7 +109,7 @@ export default function DayRecords({ date, day, features, onChanged }: Props) {
           {day?.planned.map((p) => (
             <PlannedCard key={p.title} planned={p} title="По программе" onDone={past ? () => setEditing({ kind: 'workout', planned: p }) : undefined} />
           ))}
-          {workouts.length === 0 && !day?.planned.length && <p className="text-sm text-muted">Тренировки не было.</p>}
+          {loaded && workouts.length === 0 && !day?.planned.length && <p className="text-sm text-muted">Тренировки не было.</p>}
         </section>
       )}
       {food && (
@@ -116,7 +118,7 @@ export default function DayRecords({ date, day, features, onChanged }: Props) {
           {meals.map((m) => (
             <MealCard key={m.id} record={m} defs={defs} micro={features.on('nutrition.micro')} onEdit={() => setEditing({ kind: 'meal', record: m })} />
           ))}
-          {meals.length === 0 && <p className="text-sm text-muted">Еда не записана.</p>}
+          {loaded && meals.length === 0 && <p className="text-sm text-muted">Еда не записана.</p>}
         </section>
       )}
       {!!day?.weight && (

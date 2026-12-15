@@ -177,3 +177,23 @@ test('the back button closes the upper window, then the lower one, and only then
   await expect(records).toHaveCount(0)
   expect(await back()).toBe(false)
 })
+
+test('a day says nothing about workouts and food until they are read', async ({ page, request }) => {
+  await save(request, 'workout', { title: 'Спина', type: 'strength', status: 'confirmed', groups: [{ name: 'Спина', order: 1, sets: 7, exercises: [] }] })
+  let release = () => {}
+  const held = new Promise<void>((done) => (release = done))
+  await page.goto('/')
+  await openSection(page, 'calendar')
+  await page.route('**/api/v1/records/**', async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.getByTestId(`cell-${day()}`).getByTestId('mark-workout').click()
+  const records = page.getByTestId('day-records')
+  await expect(records).toContainText('Питание')
+  await expect(records).not.toContainText('Тренировки не было')
+  await expect(records).not.toContainText('Еда не записана')
+  release()
+  await expect(records.getByTestId('workout-card')).toContainText('Спина')
+  await expect(records).toContainText('Еда не записана')
+})

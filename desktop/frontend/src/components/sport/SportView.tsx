@@ -261,7 +261,7 @@ export default function SportView({ features }: { features: FeatureSwitches }) {
               ))}
             </select>
           )}
-          {shown.length === 0 && <Empty>Тренировок пока нет. Запиши первую кнопкой вверху или расскажи боту.</Empty>}
+          {summary && shown.length === 0 && <Empty>Тренировок пока нет. Запиши первую кнопкой вверху или расскажи боту.</Empty>}
           {shown.map((w) => (
             <WorkoutCard key={w.id} record={w} weights={weights} onEdit={() => edit(w)} />
           ))}
