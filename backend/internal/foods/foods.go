@@ -39,6 +39,8 @@ type Food struct {
 	Per100   map[string]float64 `json:"per_100"`
 
 	phrases [][]string
+	curated bool
+	size    int
 }
 
 func (f Food) For(grams float64) map[string]float64 {
@@ -95,7 +97,7 @@ func (c *catalogue) readTable(r io.Reader) error {
 			}
 			f.Per100[keys[i]] = v
 		}
-		f.phrases = [][]string{words(f.English)}
+		f.phrases, f.size = englishPhrases(f.English), len(words(f.English))
 		c.add(f)
 	}
 	return lines.Err()
@@ -125,7 +127,7 @@ func (c *catalogue) readRussian(r io.Reader) error {
 		if !known {
 			return fmt.Errorf("unknown food %s %s", cells[0], cells[1])
 		}
-		c.list[i].Name, c.list[i].phrases = cells[1], append(phrases, c.list[i].phrases...)
+		c.list[i].Name, c.list[i].phrases, c.list[i].curated = cells[1], append(phrases, c.list[i].phrases...), true
 		c.russian = append(c.russian, i)
 	}
 	return lines.Err()
@@ -163,6 +165,17 @@ func (c *catalogue) cook(id, recipe string) (Food, error) {
 		}
 	}
 	return out, nil
+}
+
+func englishPhrases(name string) [][]string {
+	out := [][]string{words(name)}
+	head, _, _ := strings.Cut(name, ",")
+	if alternatives := strings.Split(head, " or "); len(alternatives) > 1 {
+		for _, a := range alternatives {
+			out = append(out, words(a))
+		}
+	}
+	return out
 }
 
 func (c *catalogue) add(f Food) int {

@@ -1,6 +1,9 @@
 package foods
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestTheTableIsComplete(t *testing.T) {
 	c, err := load()
@@ -54,6 +57,28 @@ func TestSearchFindsCommonFood(t *testing.T) {
 	}
 	if got, _ := Search("щщщщщ", 5); len(got) != 0 {
 		t.Errorf("nonsense found %v", got[0].Name)
+	}
+}
+
+func TestAnAlternativeNameBeatsADishThatOnlyContainsIt(t *testing.T) {
+	for _, query := range []string{"scrambled egg", "scrambled eggs", "Scrambled eggs"} {
+		got, err := Search(query, 5)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) == 0 || !strings.Contains(got[0].English, "scrambled egg") || strings.Contains(got[0].English, "sandwich") {
+			t.Errorf("%q gave %+v first", query, got[0].Food.English)
+		}
+	}
+}
+
+func TestEqualMatchesPreferTheCommonNamedFood(t *testing.T) {
+	got, err := Search("peach", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) == 0 || got[0].English != "Peach, raw" {
+		t.Errorf("peach gave %q first", got[0].English)
 	}
 }
 

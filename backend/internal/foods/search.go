@@ -163,6 +163,16 @@ func Search(text string, limit int) ([]Found, error) {
 		i     int
 		score float64
 	}
+	first := func(a, b hit) bool {
+		x, y := c.list[a.i], c.list[b.i]
+		if a.score != b.score {
+			return a.score > b.score
+		}
+		if x.curated != y.curated {
+			return x.curated
+		}
+		return x.size < y.size
+	}
 	var hits []hit
 	for _, i := range order {
 		best := 0.0
@@ -173,7 +183,7 @@ func Search(text string, limit int) ([]Found, error) {
 			hits = append(hits, hit{i, best})
 		}
 	}
-	sort.SliceStable(hits, func(a, b int) bool { return hits[a].score > hits[b].score })
+	sort.SliceStable(hits, func(a, b int) bool { return first(hits[a], hits[b]) })
 	out := make([]Found, 0, min(limit, len(hits)))
 	for _, h := range hits[:min(limit, len(hits))] {
 		out = append(out, Found{Food: c.list[h.i], Match: math.Round(min(h.score, wholeWord)*100) / 100})
