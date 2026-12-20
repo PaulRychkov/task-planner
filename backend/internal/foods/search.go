@@ -164,14 +164,10 @@ func Search(text string, limit int) ([]Found, error) {
 		score float64
 	}
 	first := func(a, b hit) bool {
-		x, y := c.list[a.i], c.list[b.i]
 		if a.score != b.score {
 			return a.score > b.score
 		}
-		if x.curated != y.curated {
-			return x.curated
-		}
-		return x.size < y.size
+		return c.list[a.i].curated && !c.list[b.i].curated
 	}
 	var hits []hit
 	for _, i := range order {

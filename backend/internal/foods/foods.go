@@ -40,7 +40,6 @@ type Food struct {
 
 	phrases [][]string
 	curated bool
-	size    int
 }
 
 func (f Food) For(grams float64) map[string]float64 {
@@ -97,7 +96,7 @@ func (c *catalogue) readTable(r io.Reader) error {
 			}
 			f.Per100[keys[i]] = v
 		}
-		f.phrases, f.size = englishPhrases(f.English), len(words(f.English))
+		f.phrases = englishPhrases(f.English)
 		c.add(f)
 	}
 	return lines.Err()
