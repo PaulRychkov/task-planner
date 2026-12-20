@@ -11,6 +11,10 @@ export const isOverdue = (o: Occurrence, today: string): boolean => isPastOpen(o
 
 export const overdueOf = (list: Occurrence[], today: string): Occurrence[] => list.filter((o) => isOverdue(o, today))
 
+const ROUTINE_KINDS = new Set(['daily', 'weekdays', 'weekends', 'days_of_week', 'every_n_days'])
+
+export const isRoutine = (o: Occurrence): boolean => !!o.task && ROUTINE_KINDS.has(o.task.recurrence_kind)
+
 export const isTimed = (o: Occurrence): boolean => o.task?.start_time_minutes != null && !o.task.all_day
 
 export const startOf = (o: Occurrence): number | null => (isTimed(o) ? o.task!.start_time_minutes! : null)

@@ -3,9 +3,9 @@ import type { FeatureSwitches } from '../../../features'
 import { dayMonth, relativeDay, weekdayFull } from '../../../lib/dates'
 import type { Occurrence } from '../../../types'
 import type { DaySummary } from '../../../wellness'
-import { Button, List, Section } from '../../../ui'
+import { Button, Section } from '../../../ui'
 import DayRecords from '../../../components/wellness/DayRecords'
-import { OccurrenceRow } from '../../today/OccurrenceRow'
+import { DayList } from './DayList'
 import type { OccurrenceActions } from '../../today/occurrenceActions'
 
 interface DayPanelProps {
@@ -42,18 +42,7 @@ export function DayPanel({ date, today, items, summary, features, actions, onOpe
             На этот день задач нет.
           </p>
         ) : (
-          <List>
-            {items.map((o) => (
-              <OccurrenceRow
-                key={o.id}
-                occurrence={o}
-                today={today}
-                onOpen={() => onOpen(o)}
-                onComplete={() => actions.complete(o)}
-                busy={actions.busy}
-              />
-            ))}
-          </List>
+          <DayList date={date} today={today} items={items} actions={actions} onOpen={onOpen} />
         )}
       </Section>
       <DayRecords date={date} today={today} day={summary} features={features} />

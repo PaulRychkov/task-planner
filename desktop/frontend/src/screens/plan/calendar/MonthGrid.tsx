@@ -1,6 +1,6 @@
 import { WEEKDAYS_SHORT, dayMonth, fromISO, sameMonth, weekdayFull } from '../../../lib/dates'
 import { count } from '../../../lib/format'
-import { isOpen, timeLabel, titleOf } from '../../../lib/occurrences'
+import { isOpen, isRoutine, timeLabel, titleOf } from '../../../lib/occurrences'
 import type { Occurrence } from '../../../types'
 import { cn } from '../../../ui'
 import type { DaySummary } from '../../../wellness'
@@ -18,9 +18,14 @@ interface MonthGridProps {
 
 const MAX_LINES = 3
 
+function notable(items: Occurrence[]): Occurrence[] {
+  return items.filter((o) => !isRoutine(o))
+}
+
 function dayState(items: Occurrence[], summary?: DaySummary): 'open' | 'closed' | 'none' {
-  if (items.some(isOpen) || (summary?.planned.length ?? 0) > 0) return 'open'
-  return items.length > 0 || (summary?.workouts.length ?? 0) > 0 ? 'closed' : 'none'
+  const marked = notable(items)
+  if (marked.some(isOpen) || (summary?.planned.length ?? 0) > 0) return 'open'
+  return marked.length > 0 || (summary?.workouts.length ?? 0) > 0 ? 'closed' : 'none'
 }
 
 function ariaLabel(date: string, items: Occurrence[]): string {
@@ -31,7 +36,7 @@ function ariaLabel(date: string, items: Occurrence[]): string {
 
 function Lines({ items, summary }: { items: Occurrence[]; summary?: DaySummary }) {
   const lines = [
-    ...items.map((o) => ({ key: o.id, text: `${timeLabel(o)} ${titleOf(o)}`.trim(), closed: !isOpen(o) })),
+    ...notable(items).map((o) => ({ key: o.id, text: `${timeLabel(o)} ${titleOf(o)}`.trim(), closed: !isOpen(o) })),
     ...(summary?.workouts ?? []).map((w) => ({ key: w.id, text: w.title, closed: true })),
     ...(summary?.planned ?? []).map((p) => ({ key: `plan-${p.title}`, text: p.title, closed: false })),
   ]

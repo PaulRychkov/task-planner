@@ -1,7 +1,7 @@
 import { dayMonth, relativeDay, weekdayFull } from '../../../lib/dates'
 import type { Occurrence } from '../../../types'
-import { Empty, List, Section } from '../../../ui'
-import { OccurrenceRow } from '../../today/OccurrenceRow'
+import { Empty, Section } from '../../../ui'
+import { DayList } from './DayList'
 import type { OccurrenceActions } from '../../today/occurrenceActions'
 
 interface AgendaProps {
@@ -25,18 +25,7 @@ export function Agenda({ dates, today, byDate, actions, onOpen }: AgendaProps) {
     <div data-testid="agenda">
       {filled.map((date) => (
         <Section key={date} title={heading(date, today)} testid={`agenda-${date}`}>
-          <List>
-            {(byDate.get(date) ?? []).map((o) => (
-              <OccurrenceRow
-                key={o.id}
-                occurrence={o}
-                today={today}
-                onOpen={() => onOpen(o)}
-                onComplete={() => actions.complete(o)}
-                busy={actions.busy}
-              />
-            ))}
-          </List>
+          <DayList date={date} today={today} items={byDate.get(date) ?? []} actions={actions} onOpen={onOpen} />
         </Section>
       ))}
     </div>
