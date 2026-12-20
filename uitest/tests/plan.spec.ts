@@ -1,0 +1,170 @@
+import { expect, test, type Page } from '@playwright/test'
+import { LONG_TITLES, day, isPhone, noSideScroll, occurrenceOf, openPlan, seedTask, seedTopic, shot } from './helpers'
+
+test.beforeEach(async ({ request }) => {
+  expect((await request.post('/__test/reset')).ok()).toBeTruthy()
+})
+
+const row = (page: Page, title: string) => page.getByTestId('day-panel').getByTestId('occurrence-row').filter({ hasText: title })
+
+async function openRow(page: Page, title: string) {
+  await row(page, title).locator('button').first().click()
+  await expect(page.getByTestId('occurrence-sheet')).toBeVisible()
+}
+
+test('a busy day is one dot in the grid and the whole list under it', async ({ page, request }) => {
+  for (let i = 0; i < 6; i++) await seedTask(request, { title: `Дело номер ${i + 1}`, time: `${9 + i}:00` })
+  await page.goto('/')
+  await openPlan(page, 'calendar')
+  const cell = page.getByTestId(`cell-${day()}`)
+  await expect(cell).toHaveAttribute('data-state', 'open')
+  await expect(page.getByTestId('day-panel').getByTestId('occurrence-row')).toHaveCount(6)
+  await expect(page.getByTestId(`cell-${day(1)}`)).toHaveAttribute('data-state', 'none')
+  await noSideScroll(page)
+  await shot(page, 'plan-month')
+})
+
+test('a day is chosen with a tap and its tasks are completed, skipped or postponed there', async ({ page, request }) => {
+  await seedTask(request, { title: 'Сделать зарядку', shift: 1, time: '07:00' })
+  await seedTask(request, { title: 'Купить подарок', shift: 1 })
+  await seedTask(request, { title: 'Отправить документы', shift: 1 })
+  await page.goto('/')
+  await openPlan(page, 'calendar')
+  await page.getByTestId(`cell-${day(1)}`).click()
+  await expect(page.getByTestId('day-panel').getByTestId('occurrence-row')).toHaveCount(3)
+
+  await row(page, 'Сделать зарядку').getByTestId('occurrence-done').click()
+  await expect(row(page, 'Сделать зарядку').getByTestId('occurrence-done')).toHaveAttribute('aria-pressed', 'true')
+  expect((await occurrenceOf(request, 'Сделать зарядку')).status).toBe('completed')
+
+  await openRow(page, 'Купить подарок')
+  await page.getByTestId('sheet-skip').click()
+  await page.getByTestId('skip-confirm').click()
+  await expect(row(page, 'Купить подарок')).toContainText('Пропущено')
+
+  await openRow(page, 'Отправить документы')
+  await page.getByTestId('sheet-postpone').click()
+  await expect(row(page, 'Отправить документы')).toHaveCount(0)
+  await page.getByTestId(`cell-${day(2)}`).click()
+  await expect(row(page, 'Отправить документы')).toBeVisible()
+})
+
+test('the month is switched and the view menu offers the week as a list on the phone', async ({ page, request }) => {
+  test.skip(!isPhone(page), 'phone only')
+  await seedTask(request, { title: 'Дело на неделе' })
+  await page.goto('/')
+  await openPlan(page, 'calendar')
+  const title = await page.getByTestId('calendar-title').innerText()
+  await page.getByTestId('calendar-next').click()
+  await expect(page.getByTestId('calendar-title')).not.toHaveText(title)
+  await page.getByTestId('calendar-today').click()
+  await expect(page.getByTestId('calendar-title')).toHaveText(title)
+  await page.getByTestId('calendar-view').click()
+  await page.getByTestId('view-week').click()
+  await expect(page.getByTestId('agenda')).toContainText('Дело на неделе')
+  await shot(page, 'plan-week')
+})
+
+test('the week shows real time blocks, overlapping events side by side and a line for now', async ({ page, request }) => {
+  test.skip(isPhone(page), 'desktop only')
+  await page.clock.setFixedTime(new Date(`${day()}T12:00:00+05:00`))
+  await seedTask(request, { title: 'Планёрка', time: '10:00', duration: 60 })
+  await seedTask(request, { title: 'Созвон с клиентом', time: '10:30', duration: 60 })
+  await seedTask(request, { title: 'Отчёт', time: '14:00', duration: 30 })
+  await seedTask(request, { title: 'Дело без времени' })
+  await page.goto('/')
+  await openPlan(page, 'calendar')
+  await page.getByTestId('view-week').click()
+  const column = page.getByTestId(`time-column-${day()}`)
+  const blocks = column.getByTestId('time-block')
+  await expect(blocks).toHaveCount(3)
+  const a = await column.getByTestId('time-block').filter({ hasText: 'Планёрка' }).boundingBox()
+  const b = await column.getByTestId('time-block').filter({ hasText: 'Созвон с клиентом' }).boundingBox()
+  expect(a!.x + a!.width).toBeLessThanOrEqual(b!.x + 2)
+  expect(Math.abs(a!.width - b!.width)).toBeLessThan(4)
+  const c = await column.getByTestId('time-block').filter({ hasText: 'Отчёт' }).boundingBox()
+  expect(c!.width).toBeGreaterThan(a!.width * 1.5)
+  await expect(page.getByTestId('now-line')).toBeVisible()
+  await expect(page.getByTestId('time-grid')).toContainText('Дело без времени')
+  await noSideScroll(page)
+  await shot(page, 'plan-week')
+  await page.getByTestId('view-day').click()
+  await expect(page.getByTestId('time-block')).toHaveCount(3)
+  await shot(page, 'plan-day')
+})
+
+test('the desktop month shows lines inside cells and the chosen day beside the grid', async ({ page, request }) => {
+  test.skip(isPhone(page), 'desktop only')
+  for (const [i, title] of LONG_TITLES.entries()) await seedTask(request, { title, shift: 1, time: `${9 + i}:00` })
+  await page.goto('/')
+  await openPlan(page, 'calendar')
+  const cell = page.getByTestId(`cell-${day(1)}`)
+  await expect(cell).toContainText('ещё 1')
+  await cell.click()
+  await expect(page.getByTestId('day-panel').getByTestId('occurrence-row')).toHaveCount(4)
+  await noSideScroll(page)
+  await shot(page, 'plan-month-desktop')
+})
+
+test('tasks are grouped by urgency and filtered by name and topic', async ({ page, request }) => {
+  const work = await seedTopic(request, 'Работа')
+  const home = await seedTopic(request, 'Дом')
+  await seedTask(request, { title: 'Закрыть отчёт за месяц', shift: -2, topicId: work.id })
+  await seedTask(request, { title: 'Вынести мусор', topicId: home.id })
+  await seedTask(request, { title: 'Подготовить презентацию', shift: 4, topicId: work.id })
+  await seedTask(request, { title: 'Заменить лампочку в коридоре', shift: 3, topicId: home.id })
+  await page.goto('/')
+  await openPlan(page, 'tasks')
+  await expect(page.getByTestId('group-overdue')).toContainText('Закрыть отчёт за месяц')
+  await expect(page.getByTestId('group-today')).toContainText('Вынести мусор')
+  await expect(page.getByTestId('group-soon')).toContainText('Подготовить презентацию')
+  await expect(page.getByTestId('group-soon')).toContainText('Заменить лампочку')
+  await noSideScroll(page)
+  await shot(page, 'plan-tasks')
+
+  await page.getByTestId('task-search').fill('презент')
+  await expect(page.getByTestId('task-row')).toHaveCount(1)
+  await page.getByTestId('task-search').fill('')
+  await page.getByTestId('task-topic-filter').selectOption({ label: 'Дом' })
+  await expect(page.getByTestId('task-row')).toHaveCount(2)
+  await page.getByTestId('task-search').fill('такого нет')
+  await expect(page.getByTestId('tasks-empty')).toContainText('Ничего не найдено')
+})
+
+test('an overdue task is closed from the list in one tap', async ({ page, request }) => {
+  await seedTask(request, { title: 'Позвонить в банк', shift: -1 })
+  await page.goto('/')
+  await openPlan(page, 'tasks')
+  const item = page.getByTestId('task-row').filter({ hasText: 'Позвонить в банк' })
+  await item.getByTestId('occurrence-done').click()
+  await expect.poll(async () => (await occurrenceOf(request, 'Позвонить в банк')).status).toBe('completed')
+})
+
+test('a task from the list opens in the editor and the change is saved', async ({ page, request }) => {
+  await seedTask(request, { title: 'Старое название', shift: 1 })
+  await page.goto('/')
+  await openPlan(page, 'tasks')
+  await page.getByTestId('task-row').filter({ hasText: 'Старое название' }).click()
+  await expect(page.getByTestId('task-title')).toHaveValue('Старое название')
+  await page.getByTestId('task-title').fill('Новое название')
+  await page.getByTestId('task-save').click()
+  await expect(page.getByTestId('task-row').filter({ hasText: 'Новое название' })).toBeVisible()
+  await expect(page.getByTestId('task-row').filter({ hasText: 'Старое название' })).toHaveCount(0)
+})
+
+test('an event shorter than two lines of text shows one line and is never cut in half', async ({ page, request }) => {
+  test.skip(isPhone(page), 'desktop only')
+  await seedTask(request, { title: LONG_TITLES[0], time: '12:00', duration: 15 })
+  await page.goto('/')
+  await openPlan(page, 'calendar')
+  await page.getByTestId('view-week').click()
+  const block = page.getByTestId('time-block').first()
+  await expect(block).toBeVisible()
+  const overflow = await block.evaluate((node) => {
+    const text = node.firstElementChild as HTMLElement
+    return text.getBoundingClientRect().bottom - node.getBoundingClientRect().bottom
+  })
+  expect(overflow).toBeLessThanOrEqual(1)
+  const clamp = await block.evaluate((node) => getComputedStyle(node.firstElementChild as HTMLElement).webkitLineClamp)
+  expect(clamp).toBe('1')
+})

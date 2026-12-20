@@ -1,0 +1,58 @@
+import { Power, RefreshCw, X } from 'lucide-react'
+import { androidHost, hasLifecycle, usePhoneChecks, type LifecycleControl } from '../../lifecycle'
+import { Button, List, Row, Section, SwitchRow } from '../../ui'
+
+export function PhoneProblems() {
+  const checks = usePhoneChecks().filter((check) => check.state !== 'ok')
+  const host = androidHost
+  if (!host || checks.length === 0) return null
+  return (
+    <Section title="Требует внимания" count={checks.length} testid="checks-section">
+      <List>
+        {checks.map((check) => (
+          <Row
+            key={check.id}
+            testid={`check-${check.id}`}
+            title={check.title}
+            secondary={check.detail}
+            trailing={
+              check.action ? (
+                <Button variant="text" className="mr-2 shrink-0" onClick={() => host.openCheck(check.id)}>
+                  {check.action}
+                </Button>
+              ) : undefined
+            }
+          />
+        ))}
+      </List>
+    </Section>
+  )
+}
+
+export function AppRows({ lifecycle }: { lifecycle: LifecycleControl }) {
+  if (!hasLifecycle) return null
+  const { selfRestore, change, ask, close } = lifecycle
+  const closing = androidHost ? 'смахнуть или закрыть приложение' : 'нажать крестик'
+  return (
+    <Section title="Приложение" testid="app-section">
+      <List>
+        <SwitchRow
+          title="Работать в фоне"
+          secondary={
+            selfRestore
+              ? `Если ${closing}, приложение останется в фоне и само включится после выгрузки`
+              : `Если ${closing}, появится вопрос, и после подтверждения приложение само не вернётся`
+          }
+          checked={selfRestore}
+          onChange={change}
+          testid="self-restore"
+        />
+        <Row testid="app-close" leading={<X size={20} aria-hidden />} title={androidHost ? 'Закрыть приложение' : 'Закрыть окно'} onPress={close} />
+        <Row testid="app-exit" leading={<Power size={20} className="text-danger" aria-hidden />} title="Выключить полностью" onPress={() => ask('exit')} />
+        {androidHost && (
+          <Row leading={<RefreshCw size={20} aria-hidden />} title="Адрес синхронизации" secondary="Откроется экран настройки связи" onPress={() => androidHost?.openSync()} chevron />
+        )}
+      </List>
+    </Section>
+  )
+}

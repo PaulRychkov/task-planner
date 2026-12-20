@@ -35,7 +35,7 @@ class MainActivity : Activity() {
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.textZoom = 100
+            settings.textZoom = systemTextZoom()
             webViewClient = Page()
             webChromeClient = WebChromeClient()
             addJavascriptInterface(JsHost(), "AndroidHost")
@@ -54,6 +54,8 @@ class MainActivity : Activity() {
         }
         loadWhenReady()
     }
+
+    private fun systemTextZoom(): Int = (resources.configuration.fontScale * 100).toInt().coerceIn(MIN_TEXT_ZOOM, MAX_TEXT_ZOOM)
 
     override fun onStart() {
         super.onStart()
@@ -195,5 +197,7 @@ class MainActivity : Activity() {
 
     private companion object {
         const val REQ_NOTIFICATIONS = 100
+        const val MIN_TEXT_ZOOM = 85
+        const val MAX_TEXT_ZOOM = 200
     }
 }

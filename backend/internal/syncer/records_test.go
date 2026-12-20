@@ -16,6 +16,7 @@ import (
 	"github.com/PaulRychkov/task-planner/backend/internal/models"
 	"github.com/PaulRychkov/task-planner/backend/internal/sqlitemigrate"
 	"github.com/PaulRychkov/task-planner/backend/internal/utcstore"
+	"github.com/PaulRychkov/task-planner/backend/internal/wellness"
 	migrationssqlite "github.com/PaulRychkov/task-planner/backend/migrations_sqlite"
 )
 
@@ -116,5 +117,30 @@ func TestTheLaterRecordWinsAndDeletionReaches(t *testing.T) {
 	deliver(t, server, phone, 100)
 	if count(t, server) != 0 || count(t, phone) != 0 {
 		t.Fatalf("the deleted record stays: server %d phone %d", count(t, server), count(t, phone))
+	}
+}
+
+func TestAVerdictFromADeviceIsAnnouncedByTheServerOnly(t *testing.T) {
+	phone, server := device(t), device(t)
+	at := time.Date(2026, 12, 15, 17, 0, 0, 0, time.UTC)
+	r := record(at, `{"title":"Суп","items":[{"name":"Борщ","grams":300}],"verdict":{"value":"lower","at":"2026-12-15T17:00:00Z"}}`)
+	events := func(s *Service) int64 {
+		t.Helper()
+		var n int64
+		if err := s.DB.Model(&models.OutboxEvent{}).Where("event_type = ?", wellness.EventMealVerdict).Count(&n).Error; err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for range 2 {
+		if _, err := server.Apply(context.Background(), Changes{Records: []models.Record{r}}, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := phone.Apply(context.Background(), Changes{Records: []models.Record{r}}, false); err != nil {
+		t.Fatal(err)
+	}
+	if events(server) != 1 || events(phone) != 0 {
+		t.Errorf("the server announced %d, the phone %d, want 1 and 0", events(server), events(phone))
 	}
 }

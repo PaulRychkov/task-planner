@@ -111,7 +111,7 @@ export function usePhoneChecks(): PhoneCheck[] {
       }
     }
     read()
-    const timer = setInterval(read, 5000)
+    const timer = setInterval(read, 15000)
     const off = onResumed(read)
     return () => {
       clearInterval(timer)

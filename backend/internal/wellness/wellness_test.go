@@ -302,7 +302,7 @@ func TestDishOrdersAreUseful(t *testing.T) {
 	save(t, s, models.RecordMeal, "2026-03-09", meal("Творог", 300, 50, 0.4, 5, 0))
 	save(t, s, models.RecordMeal, "2026-03-10", meal("творог ", 320, 52, 0.4, 5, 0))
 	save(t, s, models.RecordMeal, "2026-03-10", meal("Чечевица", 350, 24, 0.5, 1, 16))
-	save(t, s, models.RecordDish, "", Dish{Title: "Протеин", Items: []FoodItem{{Name: "Сывороточный протеин", Grams: 30, Nutrients: map[string]float64{"protein": 24, "carbs": 2, "fat": 1}}}})
+	save(t, s, models.RecordDish, "", Dish{Title: "Протеин", Items: []FoodItem{{Name: "Сывороточный протеин", Grams: 30, Nutrients: map[string]float64{"protein": 24, "carbs": 2, "fat": 1, "calcium": 120}}}})
 	first := map[string]string{
 		"frequent": "творог", "calories": "Пицца", "density": "Пицца", "worst": "Пицца", "best": "Протеин",
 		"protein": "Протеин", "fiber": "Чечевица", "salt": "Пицца", "saturated": "Пицца",
@@ -464,5 +464,263 @@ func TestPartlyKnownNutrientGivesNoAlarm(t *testing.T) {
 	}
 	if len(o.Findings) != 1 || o.Findings[0].Key != "salt" {
 		t.Errorf("findings: %+v", o.Findings)
+	}
+}
+
+type foodSpec struct {
+	kcal   float64
+	micros bool
+	approx bool
+}
+
+func (f foodSpec) item() FoodItem {
+	nutrients := map[string]float64{"kcal": f.kcal, "protein": f.kcal / 20}
+	if f.micros {
+		nutrients["calcium"] = f.kcal / 4
+	}
+	return FoodItem{Name: "еда", Grams: 100, Approx: f.approx, Nutrients: nutrients}
+}
+
+func mealOf(specs ...foodSpec) Meal {
+	items := make([]FoodItem, len(specs))
+	for i, spec := range specs {
+		items[i] = spec.item()
+	}
+	return Meal{Items: items}
+}
+
+func TestKnownCompositionNeedsMicronutrientsAndNoApprox(t *testing.T) {
+	cases := []struct {
+		name string
+		item FoodItem
+		want bool
+	}{
+		{"no nutrients", FoodItem{}, false},
+		{"five macros only", FoodItem{Nutrients: map[string]float64{"kcal": 100, "protein": 5, "fat": 2, "carbs": 15, "fiber": 1}}, false},
+		{"one micronutrient", FoodItem{Nutrients: map[string]float64{"kcal": 100, "calcium": 30}}, true},
+		{"salt is beyond the macros", FoodItem{Nutrients: map[string]float64{"kcal": 100, "salt": 1}}, true},
+		{"micronutrients but approximate", FoodItem{Approx: true, Nutrients: map[string]float64{"kcal": 100, "calcium": 30}}, false},
+		{"macros only and approximate", FoodItem{Approx: true, Nutrients: map[string]float64{"kcal": 100, "protein": 5}}, false},
+		{"estimated grams do not matter", FoodItem{Estimated: true, Nutrients: map[string]float64{"kcal": 100, "calcium": 30}}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := KnownComposition(c.item); got != c.want {
+				t.Fatalf("known composition %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestKnownKcalShare(t *testing.T) {
+	known := func(kcal float64) FoodItem { return foodSpec{kcal: kcal, micros: true}.item() }
+	macros := func(kcal float64) FoodItem { return foodSpec{kcal: kcal}.item() }
+	approx := func(kcal float64) FoodItem { return foodSpec{kcal: kcal, micros: true, approx: true}.item() }
+	cases := []struct {
+		name  string
+		items []FoodItem
+		want  float64
+	}{
+		{"no items", nil, 0},
+		{"items without kcal", []FoodItem{{Nutrients: map[string]float64{"calcium": 10}}}, 0},
+		{"everything known", []FoodItem{known(300), known(700)}, 1},
+		{"macros only", []FoodItem{macros(500)}, 0},
+		{"approximate only", []FoodItem{approx(500)}, 0},
+		{"known and macros", []FoodItem{known(60), macros(40)}, 0.6},
+		{"known and approximate", []FoodItem{known(250), approx(750)}, 0.25},
+		{"known, approximate and macros", []FoodItem{known(100), approx(100), macros(200)}, 0.25},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := KnownKcalShare(c.items); math.Abs(got-c.want) > 1e-9 {
+				t.Fatalf("share %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
+func TestMealScoreNeedsSixtyPercentKnownKcal(t *testing.T) {
+	cases := []struct {
+		name   string
+		specs  []foodSpec
+		scored bool
+	}{
+		{"all known", []foodSpec{{600, true, false}}, true},
+		{"exactly sixty percent", []foodSpec{{600, true, false}, {400, false, false}}, true},
+		{"just below sixty percent", []foodSpec{{590, true, false}, {410, false, false}}, false},
+		{"no micronutrients", []foodSpec{{500, false, false}}, false},
+		{"approximate micronutrients", []foodSpec{{500, true, true}}, false},
+		{"approximate majority", []foodSpec{{300, true, false}, {700, true, true}}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			m := mealOf(c.specs...)
+			if err := m.Normalize(); err != nil {
+				t.Fatal(err)
+			}
+			if (m.Score != nil) != c.scored {
+				t.Fatalf("score %v, want scored=%v", m.Score, c.scored)
+			}
+		})
+	}
+}
+
+func TestDayScoreNeedsSixtyPercentKnownKcal(t *testing.T) {
+	cases := []struct {
+		name   string
+		meals  [][]foodSpec
+		scored bool
+	}{
+		{"all known", [][]foodSpec{{{900, true, false}}}, true},
+		{"sixty percent across two meals", [][]foodSpec{{{600, true, false}}, {{400, false, false}}}, true},
+		{"just below sixty percent", [][]foodSpec{{{590, true, false}}, {{410, false, false}}}, false},
+		{"no micronutrients", [][]foodSpec{{{900, false, false}}}, false},
+		{"approximate micronutrients", [][]foodSpec{{{900, true, true}}}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s, _ := newService(t)
+			for _, specs := range c.meals {
+				save(t, s, models.RecordMeal, "2026-03-09", mealOf(specs...))
+			}
+			out, err := s.Nutrition(context.Background(), day(t, "2026-03-01"), day(t, "2026-03-11"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(out.Days) != 1 {
+				t.Fatalf("days %+v", out.Days)
+			}
+			if got := out.Days[0].Score; (got != nil) != c.scored {
+				t.Fatalf("day score %v, want scored=%v", got, c.scored)
+			}
+		})
+	}
+}
+
+func TestPeriodScoreNeedsThreeDaysAndSixtyPercentKnownKcal(t *testing.T) {
+	const wantNote = "для оценки рациона мало записей"
+	repeat := func(n int, specs ...foodSpec) [][]foodSpec {
+		out := make([][]foodSpec, n)
+		for i := range out {
+			out[i] = specs
+		}
+		return out
+	}
+	cases := []struct {
+		name   string
+		days   [][]foodSpec
+		scored bool
+	}{
+		{"no records", nil, false},
+		{"two known days", repeat(2, foodSpec{1800, true, false}), false},
+		{"three known days", repeat(3, foodSpec{1800, true, false}), true},
+		{"four known days", repeat(4, foodSpec{1800, true, false}), true},
+		{"three days at exactly sixty percent", repeat(3, foodSpec{1080, true, false}, foodSpec{720, false, false}), true},
+		{"three days below sixty percent", repeat(3, foodSpec{1000, true, false}, foodSpec{800, false, false}), false},
+		{"three days without micronutrients", repeat(3, foodSpec{1800, false, false}), false},
+		{"three days of approximate micronutrients", repeat(3, foodSpec{1800, true, true}), false},
+		{"one full day and two snacks", append(repeat(1, foodSpec{1800, true, false}), repeat(2, foodSpec{40, true, false})...), false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s, _ := newService(t)
+			for i, specs := range c.days {
+				date := time.Date(2026, time.March, 2+i, 0, 0, 0, 0, zone).Format("2006-01-02")
+				save(t, s, models.RecordMeal, date, mealOf(specs...))
+			}
+			out, err := s.Nutrition(context.Background(), day(t, "2026-03-01"), day(t, "2026-03-11"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := json.Marshal(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.scored {
+				if out.Score == nil || out.ScoreNote != "" || strings.Contains(string(raw), "score_note") {
+					t.Fatalf("score %v note %q", out.Score, out.ScoreNote)
+				}
+				return
+			}
+			if out.Score != nil || out.ScoreNote != wantNote || !strings.Contains(string(raw), `"score_note":"`+wantNote+`"`) {
+				t.Fatalf("score %v note %q json %s", out.Score, out.ScoreNote, raw)
+			}
+		})
+	}
+}
+
+func TestFoodItemFlagsSurviveJSONNormalizeAndStorage(t *testing.T) {
+	cases := []struct {
+		name      string
+		estimated bool
+		approx    bool
+	}{
+		{"neither", false, false},
+		{"estimated", true, false},
+		{"approx", false, true},
+		{"both", true, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			sameFlags := func(stage string, got FoodItem) {
+				t.Helper()
+				if got.Estimated != c.estimated || got.Approx != c.approx {
+					t.Fatalf("%s: estimated %v approx %v, want %v %v", stage, got.Estimated, got.Approx, c.estimated, c.approx)
+				}
+			}
+			item := FoodItem{Name: "суп", Grams: 300, Estimated: c.estimated, Approx: c.approx, Nutrients: map[string]float64{"kcal": 150, "calcium": 40}}
+			raw, err := json.Marshal(item)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(raw), `"estimated"`) != c.estimated || strings.Contains(string(raw), `"approx"`) != c.approx {
+				t.Fatalf("json %s", raw)
+			}
+			var back FoodItem
+			if err := json.Unmarshal(raw, &back); err != nil {
+				t.Fatal(err)
+			}
+			sameFlags("json round trip", back)
+			if err := back.normalize(); err != nil {
+				t.Fatal(err)
+			}
+			sameFlags("normalize", back)
+			s, _ := newService(t)
+			stored := read[Meal](t, save(t, s, models.RecordMeal, "2026-03-09", Meal{Items: []FoodItem{item}}))
+			sameFlags("stored meal", stored.Items[0])
+			save(t, s, models.RecordDish, "", Dish{Title: "суп", Items: []FoodItem{item}})
+			dishes, err := s.Dishes(context.Background(), "", nil, nil, 0)
+			if err != nil || len(dishes) != 1 {
+				t.Fatalf("dishes %+v %v", dishes, err)
+			}
+			sameFlags("dish view", dishes[0].Items[0])
+		})
+	}
+}
+
+func TestDishesWithoutKnownCompositionHaveNoScoreAndRankLast(t *testing.T) {
+	s, _ := newService(t)
+	for title, spec := range map[string]foodSpec{
+		"Точное":          {500, true, false},
+		"Приблизительное": {500, true, true},
+		"Только макросы":  {500, false, false},
+	} {
+		m := mealOf(spec)
+		m.Title = title
+		save(t, s, models.RecordMeal, "2026-03-09", m)
+	}
+	for _, order := range []string{"best", "worst"} {
+		list, err := s.Dishes(context.Background(), order, nil, nil, 0)
+		if err != nil || len(list) != 3 {
+			t.Fatalf("%s: %+v %v", order, list, err)
+		}
+		if list[0].Title != "Точное" {
+			t.Fatalf("%s: first is %q", order, list[0].Title)
+		}
+		for _, d := range list {
+			if (d.Score != nil) != (d.Title == "Точное") {
+				t.Fatalf("%s: score of %q is %v", order, d.Title, d.Score)
+			}
+		}
 	}
 }

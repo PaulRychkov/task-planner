@@ -44,6 +44,7 @@ func (h *Handler) wellnessRoutes(api *gin.RouterGroup) {
 	api.GET("/nutrition/overview", h.nutritionOverview)
 	api.GET("/nutrition/dishes", h.dishes)
 	api.GET("/nutrition/foods", h.foods)
+	api.POST("/nutrition/meals/:id/verdict", h.judgePortions)
 
 	api.GET("/body", h.body)
 	api.GET("/goals", h.goals)
@@ -191,6 +192,22 @@ func (h *Handler) measuredWorkout(c *gin.Context) {
 		return
 	}
 	r, err := h.wellness.Measure(c.Request.Context(), in)
+	h.answer(c, r, err)
+}
+
+func (h *Handler) judgePortions(c *gin.Context) {
+	id, ok := parseID(c)
+	if !ok {
+		return
+	}
+	var in struct {
+		Verdict string `json:"verdict"`
+	}
+	if err := c.ShouldBindJSON(&in); err != nil {
+		h.badRequest(c, err.Error())
+		return
+	}
+	r, err := h.wellness.JudgePortions(c.Request.Context(), id, in.Verdict)
 	h.answer(c, r, err)
 }
 

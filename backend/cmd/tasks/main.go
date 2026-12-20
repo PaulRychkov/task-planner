@@ -103,7 +103,7 @@ func run() error {
 	}
 
 	srv := &http.Server{
-		Addr:    fmt.Sprintf(":%d", cfg.HTTPPort),
+		Addr:    fmt.Sprintf("%s:%d", cfg.HTTPHost, cfg.HTTPPort),
 		Handler: h.Router(),
 	}
 	go func() {

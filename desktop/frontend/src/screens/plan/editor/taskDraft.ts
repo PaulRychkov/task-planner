@@ -1,0 +1,138 @@
+import type { ActivityKind, MeasuredBy, RecurrenceKind, RecurrenceParams, Task, TaskInput } from '../../../types'
+import { minutesToTime, timeToMinutes } from '../../../lib/dates'
+import { MIN_PRIORITY } from '../../../lib/priority'
+import { SR_PRESETS } from '../../../lib/recurrence'
+
+export type TimeMode = 'none' | 'timed' | 'allday'
+
+export const CUSTOM_SCHEME = -1
+
+export interface TaskDraft {
+  title: string
+  description: string
+  topicId: string
+  kind: RecurrenceKind
+  weekdays: number[]
+  every: number
+  dayOfMonth: string
+  scheme: number
+  customScheme: string
+  date: string
+  mode: TimeMode
+  time: string
+  duration: number
+  effort: number
+  pomodoro: boolean
+  activity: ActivityKind
+  confirmStart: boolean
+  measuredBy: MeasuredBy
+  priority: number
+  active: boolean
+}
+
+export type DraftErrors = Partial<Record<'title' | 'weekdays' | 'scheme' | 'dayOfMonth' | 'time' | 'date', string>>
+
+const DEFAULT_WEEKDAYS = [1, 3, 5]
+const DEFAULT_TIME = '09:00'
+
+function schemeOf(intervals: number[] | undefined): number {
+  if (!intervals) return 0
+  const key = intervals.join(',')
+  return SR_PRESETS.findIndex((preset) => preset.intervals.join(',') === key)
+}
+
+export function originalDate(task: Task): string {
+  return task.recurrence_kind === 'once' ? (task.due ?? task.start_date) : task.start_date
+}
+
+export function draftFromTask(task: Task | null, date: string): TaskDraft {
+  const params: RecurrenceParams = task?.recurrence_params ?? {}
+  const timed = task?.start_time_minutes != null
+  return {
+    title: task?.title ?? '',
+    description: task?.description ?? '',
+    topicId: task?.topic_id ?? '',
+    kind: task?.recurrence_kind ?? 'once',
+    weekdays: params.days ?? DEFAULT_WEEKDAYS,
+    every: params.n ?? 2,
+    dayOfMonth: params.day_of_month ? String(params.day_of_month) : '',
+    scheme: task && params.intervals ? schemeOf(params.intervals) : 0,
+    customScheme: (params.intervals ?? SR_PRESETS[0].intervals).join(', '),
+    date: task ? originalDate(task) : date,
+    mode: task?.all_day ? 'allday' : timed ? 'timed' : 'none',
+    time: timed ? minutesToTime(task!.start_time_minutes!) : DEFAULT_TIME,
+    duration: task?.estimated_duration_minutes ?? 0,
+    effort: task?.effort_minutes ?? 0,
+    pomodoro: task?.requires_pomodoro ?? true,
+    activity: task?.activity_kind || 'useful',
+    confirmStart: task?.confirm_start ?? false,
+    measuredBy: task?.measured_by ?? '',
+    priority: Math.max(MIN_PRIORITY, task?.priority ?? MIN_PRIORITY),
+    active: task?.is_active ?? true,
+  }
+}
+
+export function intervalsOf(draft: TaskDraft): number[] {
+  if (draft.scheme !== CUSTOM_SCHEME) return SR_PRESETS[draft.scheme]?.intervals ?? []
+  return draft.customScheme
+    .split(/[,\s]+/)
+    .filter(Boolean)
+    .map(Number)
+    .filter((value) => Number.isInteger(value) && value >= 0)
+}
+
+function paramsOf(draft: TaskDraft): RecurrenceParams | null {
+  switch (draft.kind) {
+    case 'days_of_week':
+      return { days: [...draft.weekdays].sort((a, b) => a - b) }
+    case 'every_n_days':
+    case 'every_n_weeks':
+      return { n: Math.max(1, draft.every) }
+    case 'monthly':
+      return { day_of_month: draft.dayOfMonth ? Number(draft.dayOfMonth) : null }
+    case 'spaced_repetition':
+      return { intervals: intervalsOf(draft) }
+    default:
+      return null
+  }
+}
+
+export function validateDraft(draft: TaskDraft): DraftErrors {
+  const errors: DraftErrors = {}
+  if (!draft.title.trim()) errors.title = 'Введите название'
+  if (!draft.date) errors.date = 'Укажите дату'
+  if (draft.kind === 'days_of_week' && draft.weekdays.length === 0) errors.weekdays = 'Выберите хотя бы один день'
+  if (draft.kind === 'spaced_repetition' && intervalsOf(draft).length === 0) errors.scheme = 'Укажите дни через запятую, например 0, 1, 3, 7'
+  if (draft.kind === 'monthly' && draft.dayOfMonth) {
+    const day = Number(draft.dayOfMonth)
+    if (!Number.isInteger(day) || day < 1 || day > 31) errors.dayOfMonth = 'Число от 1 до 31'
+  }
+  if (draft.mode === 'timed' && timeToMinutes(draft.time) === null) errors.time = 'Укажите время'
+  return errors
+}
+
+export function draftToInput(draft: TaskDraft, task: Task | null): TaskInput {
+  const keepDates = task !== null && task.recurrence_kind === 'once' && draft.kind === 'once' && draft.date === originalDate(task)
+  const timed = draft.mode === 'timed'
+  const effort = !timed && draft.effort > 0 ? draft.effort : null
+  const duration = effort === null && draft.duration > 0 ? draft.duration : null
+  return {
+    title: draft.title.trim(),
+    description: draft.description.trim() || null,
+    topic_id: draft.topicId || null,
+    recurrence_kind: draft.kind,
+    recurrence_params: paramsOf(draft),
+    start_date: keepDates ? task.start_date : draft.date,
+    due: keepDates ? task.due : null,
+    start_time_minutes: timed ? timeToMinutes(draft.time) : null,
+    estimated_duration_minutes: duration,
+    effort_minutes: effort,
+    all_day: draft.mode === 'allday',
+    requires_pomodoro: draft.pomodoro,
+    activity_kind: draft.activity,
+    confirm_start: timed && draft.confirmStart,
+    measured_by: timed ? draft.measuredBy : '',
+    priority: draft.priority,
+    is_active: draft.active,
+  }
+}

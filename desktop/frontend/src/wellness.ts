@@ -1,4 +1,6 @@
 import { request } from './api'
+import { invalidate } from './data/resource'
+import { formatNumber, plural } from './lib/format'
 
 export interface RecordRow<T> {
   id: string
@@ -147,8 +149,12 @@ export interface FoodItem {
   grams: number
   food_id?: string
   basis?: string
+  estimated?: boolean
+  approx?: boolean
   nutrients: Nutrients
 }
+
+export type MealVerdict = 'lower' | 'higher' | 'right'
 
 export interface FoodHit {
   id: string
@@ -168,6 +174,7 @@ export interface Meal {
   photo?: string
   source?: string
   note?: string
+  verdict?: { value: MealVerdict; at: string }
 }
 
 export interface NutrientDef {
@@ -310,6 +317,13 @@ const query = (params: Record<string, string | number | undefined>) => {
   return text ? '?' + text : ''
 }
 
+function mutated<T>(work: Promise<T>): Promise<T> {
+  return work.then((value) => {
+    invalidate()
+    return value
+  })
+}
+
 export const wellness = {
   features: () => request<Feature[]>('GET', '/api/v1/features'),
   switchFeature: (key: string, on: boolean) => request<Feature[]>('PUT', `/api/v1/features/${key}`, { on }),
@@ -317,15 +331,17 @@ export const wellness = {
 
   list: <T>(kind: RecordKind, from?: string, to?: string, limit?: number) =>
     request<RecordRow<T>[]>('GET', `/api/v1/records/${kind}` + query({ from, to, limit })),
-  create: <T>(kind: RecordKind, input: SaveInput<T>) => request<RecordRow<T>>('POST', `/api/v1/records/${kind}`, input),
+  create: <T>(kind: RecordKind, input: SaveInput<T>) => mutated(request<RecordRow<T>>('POST', `/api/v1/records/${kind}`, input)),
   update: <T>(kind: RecordKind, id: string, input: SaveInput<T>) =>
-    request<RecordRow<T>>('PUT', `/api/v1/records/${kind}/${id}`, input),
-  remove: (kind: RecordKind, id: string) => request<void>('DELETE', `/api/v1/records/${kind}/${id}`),
+    mutated(request<RecordRow<T>>('PUT', `/api/v1/records/${kind}/${id}`, input)),
+  remove: (kind: RecordKind, id: string) => mutated(request<void>('DELETE', `/api/v1/records/${kind}/${id}`)),
 
   loadTypes: () => request<LoadType[]>('GET', '/api/v1/sport/types'),
   sport: () => request<SportSummary>('GET', '/api/v1/sport/summary'),
   exercises: () => request<ExerciseGroup[]>('GET', '/api/v1/sport/exercises'),
 
+  mealVerdict: (id: string, verdict: MealVerdict) =>
+    mutated(request<RecordRow<Meal>>('POST', `/api/v1/nutrition/meals/${id}/verdict`, { verdict })),
   catalog: () => request<{ nutrients: NutrientDef[]; orders: DishOrder[] }>('GET', '/api/v1/nutrition/catalog'),
   foods: (q: string, limit: number) => request<FoodHit[]>('GET', '/api/v1/nutrition/foods' + query({ q, limit })),
   overview: (from: string, to: string) => request<Overview>('GET', '/api/v1/nutrition/overview' + query({ from, to })),
@@ -336,16 +352,9 @@ export const wellness = {
   goals: () => request<GoalView[]>('GET', '/api/v1/goals'),
 }
 
-export const num = (v: number | undefined | null, digits = 0): string =>
-  (v ?? 0).toLocaleString('ru-RU', { maximumFractionDigits: digits })
+export const num = formatNumber
 
-export function plural(n: number, one: string, few: string, many: string): string {
-  const d = Math.abs(n) % 100
-  if (d > 10 && d < 20) return many
-  const u = d % 10
-  if (u === 1) return one
-  return u > 1 && u < 5 ? few : many
-}
+export { plural }
 
 export const setsText = (n: number) => `${n} ${plural(n, 'подход', 'подхода', 'подходов')}`
 

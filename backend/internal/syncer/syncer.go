@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/PaulRychkov/task-planner/backend/internal/models"
+	"github.com/PaulRychkov/task-planner/backend/internal/wellness"
 )
 
 type Changes struct {
@@ -117,7 +118,7 @@ func (s *Service) Apply(ctx context.Context, in Changes, fromDevice bool) (Apply
 		s.applyOccurrence(db, &in.Occurrences[i], fromDevice, &res)
 	}
 	for i := range in.Records {
-		s.applyRecord(db, &in.Records[i], &res)
+		s.applyRecord(db, &in.Records[i], fromDevice, &res)
 	}
 	for i := range in.Tombstones {
 		s.applyTombstone(db, in.Tombstones[i], fromDevice, &res)
@@ -198,9 +199,10 @@ func (s *Service) applyTask(db *gorm.DB, in *models.Task, res *ApplyResult) {
 	}
 }
 
-func (s *Service) applyRecord(db *gorm.DB, in *models.Record, res *ApplyResult) {
+func (s *Service) applyRecord(db *gorm.DB, in *models.Record, fromDevice bool, res *ApplyResult) {
 	var existing models.Record
 	err := db.Where("id = ?", in.ID).First(&existing).Error
+	upserted := res.Upserted
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		if createErr := db.Session(&gorm.Session{SkipHooks: true}).Create(in).Error; createErr != nil {
@@ -215,6 +217,15 @@ func (s *Service) applyRecord(db *gorm.DB, in *models.Record, res *ApplyResult) 
 		s.updateAll(db, &models.Record{}, in.ID, in, res)
 	default:
 		res.Skipped++
+	}
+	if fromDevice && res.Upserted > upserted {
+		s.announceVerdict(db, &existing, in)
+	}
+}
+
+func (s *Service) announceVerdict(db *gorm.DB, before, after *models.Record) {
+	if err := wellness.AnnounceVerdict(db, before, after); err != nil {
+		s.Log.Warn("sync: оценка порций не передана", zap.String("id", after.ID.String()), zap.Error(err))
 	}
 }
 

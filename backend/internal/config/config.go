@@ -11,6 +11,7 @@ import (
 )
 
 type Config struct {
+	HTTPHost       string
 	HTTPPort       int
 	DB             DBConfig
 	KafkaBrokers   []string
@@ -63,6 +64,7 @@ func Load() (Config, error) {
 	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 	v.AutomaticEnv()
 
+	v.SetDefault("http_host", "")
 	v.SetDefault("http_port", 8081)
 	v.SetDefault("db_driver", "postgres")
 	v.SetDefault("db_path", "tasks.db")
@@ -82,6 +84,7 @@ func Load() (Config, error) {
 	v.SetDefault("sync_interval_seconds", 60)
 
 	cfg := Config{
+		HTTPHost: v.GetString("http_host"),
 		HTTPPort: v.GetInt("http_port"),
 		DB: DBConfig{
 			Driver:   v.GetString("db_driver"),

@@ -50,6 +50,7 @@ export interface Task {
   confirm_start: boolean
   measured_by: MeasuredBy
   priority: number
+  reschedulable: boolean
   progress: TaskProgress
   is_active: boolean
   topic?: Topic | null

@@ -15,6 +15,7 @@ export default defineConfig({
     baseURL,
     timezoneId: 'Asia/Qyzylorda',
     locale: 'ru-RU',
+    reducedMotion: 'reduce',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     launchOptions: process.env.UITEST_CHROMIUM ? { executablePath: process.env.UITEST_CHROMIUM } : {},
