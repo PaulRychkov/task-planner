@@ -20,7 +20,7 @@ export function WorkoutHistory({ workouts, onOpen }: WorkoutHistoryProps) {
   return (
     <Section title="История" count={list.length} testid="sport-history">
       {groups.length > 0 && (
-        <div className="px-4 pb-2 md:w-64 md:px-0">
+        <div className="pb-2 md:w-64">
           <Select aria-label="Группа мышц" value={group} data-testid="history-group" onChange={(event) => setGroup(event.target.value)}>
             <option value="">Все группы</option>
             {groups.map((name) => (
@@ -43,7 +43,7 @@ export function WorkoutHistory({ workouts, onOpen }: WorkoutHistoryProps) {
         </List>
       )}
       {list.length > shown && (
-        <div className="px-4 pt-3 md:px-0">
+        <div className="pt-3">
           <Button variant="tonal" block onClick={() => setShown(shown + PAGE_SIZE)} data-testid="history-more">
             Показать ещё
           </Button>

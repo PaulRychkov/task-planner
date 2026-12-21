@@ -24,7 +24,7 @@ export function AddExerciseSheet({ group, known, chosen, weights, onToggle, onAd
   return (
     <Sheet title={`Упражнения: ${group}`} onClose={onClose} size="form" testid="add-exercise-sheet">
       {known && known.exercises.length > 0 && (
-        <List className="border-x-0 md:rounded-none md:border-x-0">
+        <List flush>
           {known.exercises.map((e) => {
             const on = chosen.has(e.name.toLowerCase())
             return (

@@ -65,7 +65,7 @@ export function FoodSearch({ onPick, onFail, placeholder = 'Найти прод�
         />
       </div>
       {found.length > 0 && (
-        <div className="-mx-4 mt-2 md:mx-0">
+        <div className="mt-2">
           <List testid="food-hits">
             {found.map((food) => (
               <Row

@@ -29,7 +29,7 @@ const noop = (): void => undefined
 
 function DayPicker({ date, today, onChange }: { date: string; today: string; onChange: (date: string) => void }) {
   return (
-    <div className="mb-4 flex items-center justify-between px-2 md:justify-start md:gap-2 md:px-0">
+    <div className="mb-4 flex items-center justify-between md:justify-start md:gap-2">
       <IconButton icon={ChevronLeft} label="Предыдущий день" onClick={() => onChange(addDays(date, -1))} data-testid="day-prev" />
       <span data-testid="day-label" className="min-w-0 truncate text-body font-medium">
         {relativeDay(date, today)}

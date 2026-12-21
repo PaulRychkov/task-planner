@@ -46,6 +46,8 @@ test('every tab opens at its own place, not where the previous tab was scrolled'
   for (let i = 0; i < 14; i++) await seedTask(request, { title: `Дело ${i + 1}`, time: `${String(8 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}` })
   await page.goto('/')
   await page.getByTestId('bottom-plan').click()
+  await expect(page.getByText('Дело 14')).toBeAttached()
+  await page.mouse.move(195, 400)
   await page.mouse.wheel(0, 1500)
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300)
   const planOffset = await page.evaluate(() => window.scrollY)

@@ -26,7 +26,7 @@ export default function PlanScreen({ features }: { features: FeatureSwitches }) 
         </Button>
       }
     >
-      <div className="px-4 pb-4 md:px-0">
+      <div className="pb-4">
         <Segmented value={planTab} options={TABS} onChange={selectPlanTab} label="Раздел плана" />
       </div>
       {planTab === 'calendar' ? (

@@ -39,14 +39,14 @@ export function TodayBlock({ today, next, doneToday, onRecord, onOpen }: TodayBl
             <Row key={w.id} testid="workout-card" title={w.data.title} secondary={workoutLine(w, false)} onPress={() => onOpen(w)} chevron />
           ))}
         </List>
-        <RecordButton onRecord={onRecord} primary={false} className="px-4 pt-4 md:hidden" />
+        <RecordButton onRecord={onRecord} primary={false} className="pt-4 md:hidden" />
       </Section>
     )
   }
   if (next) {
     const when = daysBetween(today, next.date) > 1 ? `${weekdayFull(next.date)}, ${dayMonth(next.date)} · ` : ''
     return (
-      <section data-testid="planned-card" className="px-4 md:px-0">
+      <section data-testid="planned-card">
         <p className="text-secondary text-muted">{heading(next.date, today)}</p>
         <h2 className="mt-1 break-words text-title font-semibold">{next.title}</h2>
         <p className="text-secondary text-muted">
@@ -58,7 +58,7 @@ export function TodayBlock({ today, next, doneToday, onRecord, onOpen }: TodayBl
     )
   }
   return (
-    <section data-testid="sport-no-program" className="px-4 md:px-0">
+    <section data-testid="sport-no-program">
       <h2 className="text-title font-semibold">Программы пока нет</h2>
       <p className="mt-1 text-body text-muted">Запишите тренировку или создайте программу: по ней здесь появится план на сегодня.</p>
       <RecordButton onRecord={onRecord} primary className="mt-4 md:hidden" />

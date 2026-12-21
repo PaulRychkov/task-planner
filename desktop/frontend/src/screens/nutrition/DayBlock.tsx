@@ -25,7 +25,7 @@ function Hero({ eaten, target }: { eaten: number; target: number }) {
   let secondary = ''
   if (target > 0) secondary = eaten === 0 ? `Норма на день ${num(target)} ккал` : `Съедено ${num(eaten)} из ${num(target)} ккал`
   return (
-    <div data-testid="day-hero" className="px-4 md:px-0">
+    <div data-testid="day-hero">
       <p data-testid="day-kcal" className="text-big font-semibold tabular-nums">
         {title}
       </p>
@@ -50,12 +50,12 @@ export function DayBlock({ meals, overview, onAdd, onOpen }: DayBlockProps) {
       {overview && (
         <div className="mt-4" data-testid="macros">
           <MacroBars lines={lines} targets={targets} />
-          <p data-testid="day-mode" className="mt-3 px-4 text-secondary text-muted md:px-0">
+          <p data-testid="day-mode" className="mt-3 text-secondary text-muted">
             {modeLine(overview.targets)}
           </p>
         </div>
       )}
-      <div className="px-4 pt-5 md:hidden">
+      <div className="pt-5 md:hidden">
         <Button variant="primary" icon={Plus} block onClick={onAdd} data-testid="meal-add-phone">
           Добавить еду
         </Button>

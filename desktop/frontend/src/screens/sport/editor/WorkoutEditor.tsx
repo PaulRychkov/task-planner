@@ -150,7 +150,7 @@ export default function WorkoutEditor({ date, record, planned, weights, onClose,
             Групп пока нет. Добавьте группу мышц, которую тренировали.
           </p>
         ) : (
-          <List className="-mx-4 md:mx-0" testid="group-list">
+          <List testid="group-list">
             {draft.groups.map((g, index) => (
               <GroupSection
                 key={g.uid}

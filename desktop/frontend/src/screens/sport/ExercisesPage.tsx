@@ -31,7 +31,7 @@ export function ExercisesPage({ onClose }: { onClose: () => void }) {
             )
           }
           return (
-            <div className="-mx-4 md:mx-0">
+            <div>
               {withLast.map((g) => (
                 <Section key={g.group} title={g.group} testid="exercise-group">
                   <List>

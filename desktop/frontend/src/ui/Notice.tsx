@@ -18,7 +18,7 @@ export function Notice({ tone = 'error', children, actionLabel, onAction, inline
     <div
       role={tone === 'error' ? 'alert' : 'status'}
       data-testid={testid}
-      className={cn('flex items-start gap-3 py-3', inline ? '' : 'border-y border-hairline bg-surface px-4 md:rounded-xl md:border')}
+      className={cn('flex items-start gap-3 py-3', inline ? '' : 'rounded-2xl border border-hairline bg-surface px-4 md:rounded-xl')}
     >
       <Icon size={20} className={cn('mt-0.5 shrink-0', tone === 'error' ? 'text-danger' : 'text-accent')} aria-hidden />
       <p className="min-w-0 flex-1 break-words text-body text-ink">{children}</p>

@@ -12,7 +12,7 @@ export interface MacroLine {
 
 export function MacroBars({ lines, targets, testid }: { lines: MacroLine[]; targets: Nutrients; testid?: string }) {
   return (
-    <div data-testid={testid} className="space-y-3 px-4 md:px-0">
+    <div data-testid={testid} className="space-y-3">
       {lines.map((line) => {
         const target = targets[line.key] ?? 0
         return (

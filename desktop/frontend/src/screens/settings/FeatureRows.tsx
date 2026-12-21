@@ -11,7 +11,7 @@ const partsOf = (features: FeatureSwitches, feature: Feature): Feature[] =>
 function PartsSheet({ features, feature, onClose }: { features: FeatureSwitches; feature: Feature; onClose: () => void }) {
   return (
     <Sheet title={feature.title} onClose={onClose} size="form" testid="feature-parts-sheet">
-      <List className="mb-4 border-x-0 md:rounded-none md:border-x-0">
+      <List flush className="mb-4">
         {partsOf(features, feature).map((part) => (
           <SwitchRow
             key={part.key}

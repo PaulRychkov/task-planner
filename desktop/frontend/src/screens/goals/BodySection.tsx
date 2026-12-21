@@ -31,7 +31,7 @@ function Chart({ body }: { body: BodySummary }) {
   if (!current) return <Empty testid="body-empty">Замеры придут из Mi Fitness через телефон. Можно записать свой.</Empty>
   const points = body.history[current.key]
   return (
-    <div data-testid="body-chart-block" className="px-4 pt-3 md:px-0">
+    <div data-testid="body-chart-block" className="pt-3">
       {known.length > 1 && (
         <Segmented
           label="Показатель"

@@ -16,7 +16,7 @@ export function CaloriesChart({ overview, onPick }: { overview: Overview; onPick
   const gap = overview.days.length > DENSE_DAYS ? 'gap-px' : 'gap-1'
   return (
     <Section title="Калории по дням" testid="calories-chart">
-      <div className="px-4 md:px-0">
+      <div>
         <div className="flex gap-2">
           <div className="flex w-12 shrink-0 flex-col justify-between text-caption tabular-nums text-muted" style={{ height: CHART_HEIGHT }}>
             <span>{num(top)}</span>

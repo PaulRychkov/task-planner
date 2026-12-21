@@ -176,7 +176,7 @@ export default function ProgramEditor({ record, onClose, onSaved }: ProgramEdito
         <Button variant="tonal" icon={Plus} onClick={() => updateDays((days) => [...days, dayDraft({ title: `День ${days.length + 1}`, groups: [] })])} data-testid="program-day-add">
           День
         </Button>
-        <List className="-mx-4 md:mx-0">
+        <List>
           <SwitchRow title="Занимаюсь по ней сейчас" checked={draft.active} onChange={(active) => change({ active })} testid="program-active" />
         </List>
       </div>

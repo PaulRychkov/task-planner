@@ -26,7 +26,7 @@ function MicroRows({ total, defs }: { total: Nutrients; defs: NutrientDef[] }) {
   const rest = defs.filter((d) => !MAIN_KEYS.includes(d.key) && (total[d.key] ?? 0) > 0)
   if (rest.length === 0) return <p className="text-body text-muted">Подробный состав для этого приёма пока неизвестен.</p>
   return (
-    <List className="-mx-4 md:mx-0">
+    <List>
       {rest.map((d) => (
         <Row key={d.key} dense title={d.title} value={`${num(total[d.key], fine(total[d.key]))} ${d.unit}`} />
       ))}
@@ -50,9 +50,9 @@ function VerdictRow({ id, sent }: { id: string; sent: MealVerdict | undefined })
     )
   }
   return (
-    <Section title="Порции верны?" testid="meal-verdict" className="-mx-4 md:mx-0">
-      <p className="px-4 pb-2 text-secondary text-muted md:px-0">{verdictText(sent)}</p>
-      <div className="flex gap-2 px-4 md:px-0">
+    <Section title="Порции верны?" testid="meal-verdict">
+      <p className="pb-2 text-secondary text-muted">{verdictText(sent)}</p>
+      <div className="flex gap-2">
         {VERDICTS.map((v) => (
           <Button
             key={v.value}
@@ -122,7 +122,7 @@ export function MealPage({ record, micro, onEdit, onClose }: MealPageProps) {
         {fibre}
       </p>
       {m.items.some((item) => item.estimated) && <VerdictRow id={live.id} sent={m.verdict?.value} />}
-      <Section title="Состав" count={m.items.length} testid="meal-items" className="-mx-4 md:mx-0">
+      <Section title="Состав" count={m.items.length} testid="meal-items">
         <List>
           {m.items.map((item, i) => (
             <Row
@@ -138,7 +138,7 @@ export function MealPage({ record, micro, onEdit, onClose }: MealPageProps) {
         </List>
       </Section>
       {m.score !== null && (
-        <Section title="Польза" className="-mx-4 md:mx-0">
+        <Section title="Польза">
           <List>
             <Row testid="meal-score" title={`Польза ${num(m.score)}`} secondary={SCORE_ABOUT} wrap />
           </List>

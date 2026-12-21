@@ -50,7 +50,7 @@ export function ProgramDayBlock({ day, index, count, byWeekday, onChange, onMove
         </Field>
       )}
       {day.groups.length > 0 && (
-        <List className="-mx-4 mt-3 md:mx-0">
+        <List className="mt-3">
           {day.groups.map((g) => (
             <Row
               key={g.uid}

@@ -95,7 +95,7 @@ export default function MealEditor({ date, record, preset, seed, onClose, onSave
       <div className="space-y-5">
         {searchError && <Notice testid="form-error">{searchError}</Notice>}
         {frequent.length > 0 && (
-          <Section title="Из того, что уже ел" testid="frequent-dishes" className="-mx-4 md:mx-0">
+          <Section title="Из того, что уже ел" testid="frequent-dishes">
             <List>
               {frequent.map((d) => (
                 <Row
@@ -142,7 +142,7 @@ export default function MealEditor({ date, record, preset, seed, onClose, onSave
             />
           )}
         </Field>
-        <Section title="Продукты" className="-mx-4 md:mx-0" testid="meal-items">
+        <Section title="Продукты" testid="meal-items">
           {draft.items.length > 0 && (
             <List>
               {draft.items.map((item) => (
@@ -150,7 +150,7 @@ export default function MealEditor({ date, record, preset, seed, onClose, onSave
               ))}
             </List>
           )}
-          <div className="space-y-3 px-4 pt-3 md:px-0">
+          <div className="space-y-3 pt-3">
             <FoodSearch onPick={(food) => addItem(editItem(itemOfFood(food)))} onFail={setSearchError} />
             <Button variant="tonal" icon={Plus} onClick={() => addItem(blankItem())} data-testid="meal-item-add">
               Продукт вручную

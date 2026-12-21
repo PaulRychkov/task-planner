@@ -86,7 +86,7 @@ export function OccurrenceSheet({ occurrence, today, actions, onClose, onEdit }:
     >
       <Facts occurrence={occurrence} today={today} />
       <TimeProgress occurrence={occurrence} actions={actions} />
-      <List className="mt-2 border-x-0 md:rounded-none md:border-x-0">
+      <List flush className="mt-2">
         {canPostponeOccurrence(occurrence) && (
           <Row
             testid="sheet-postpone"

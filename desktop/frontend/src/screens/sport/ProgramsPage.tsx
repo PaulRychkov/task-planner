@@ -29,7 +29,7 @@ export function ProgramsPage({ onEdit, onClose }: ProgramsPageProps) {
               Создайте программу: дни, группы мышц и подходы. По ней приложение подскажет тренировку на сегодня.
             </Empty>
           ) : (
-            <div className="-mx-4 md:mx-0">
+            <div>
               {list.map((p) => (
                 <Section
                   key={p.id}

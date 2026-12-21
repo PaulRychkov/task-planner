@@ -72,7 +72,7 @@ export function DishesPage({ micro, onEat, onClose }: DishesPageProps) {
           )}
         </Field>
       )}
-      <div className="-mx-4 mt-4 md:mx-0">
+      <div className="mt-4">
         <Await resource={dishes} rows={5}>
           {(list) =>
             list.length === 0 ? (

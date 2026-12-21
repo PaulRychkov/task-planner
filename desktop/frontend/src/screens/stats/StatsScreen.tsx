@@ -32,13 +32,13 @@ export default function StatsScreen({ onBack }: { onBack?: () => void }) {
 
   return (
     <Screen testid="stats-screen" title="Статистика" onBack={onBack}>
-      <div className="px-4 pb-4 md:px-0">
+      <div className="pb-4">
         <Segmented value={period} options={PERIODS} onChange={(value) => { setPeriod(value); setSelected(null) }} label="Период" />
       </div>
       <Await resource={occurrences} rows={5}>
         {() => (
           <>
-            <div className="px-4 md:px-0" data-testid="stats-main">
+            <div data-testid="stats-main">
               <p className="text-big font-semibold tabular-nums" data-testid="stats-completed">
                 {totals.completed}
               </p>
@@ -48,7 +48,7 @@ export default function StatsScreen({ onBack }: { onBack?: () => void }) {
               </p>
             </div>
             <Section title="По дням" className="mt-6">
-              <div className="px-4 md:px-0">
+              <div>
                 <BarChart days={days} selected={selected} onSelect={setSelected} />
                 <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1" aria-label="Обозначения">
                   {SERIES.map((s) => (

@@ -33,7 +33,7 @@ export function HistoryPage({ today, onOpen, onClose }: HistoryPageProps) {
   let left = shown
   return (
     <Page title="История питания" onClose={onClose} testid="history-page">
-      <div className="-mx-4 md:mx-0">
+      <div>
         <Await resource={meals} rows={5}>
           {() =>
             groups.length === 0 ? (
@@ -69,7 +69,7 @@ export function HistoryPage({ today, onOpen, onClose }: HistoryPageProps) {
                   )
                 })}
                 {total > shown && (
-                  <div className="px-4 pt-4 md:px-0">
+                  <div className="pt-4">
                     <Button variant="tonal" block onClick={() => setShown(shown + PAGE_SIZE)} data-testid="history-more">
                       Показать ещё
                     </Button>

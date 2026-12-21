@@ -63,7 +63,7 @@ export default function DayRecords({ date, today, day, features }: DayRecordsPro
           }
         >
           {workouts.data.length + planned.length === 0 ? (
-            <p className="px-4 pb-2 text-body text-muted md:px-0">Тренировки не было.</p>
+            <p className="pb-2 text-body text-muted">Тренировки не было.</p>
           ) : (
             <List>
               {workouts.data.map((w) => (
@@ -109,7 +109,7 @@ export default function DayRecords({ date, today, day, features }: DayRecordsPro
           }
         >
           {mealList.length === 0 ? (
-            <p className="px-4 pb-2 text-body text-muted md:px-0">Еда не записана.</p>
+            <p className="pb-2 text-body text-muted">Еда не записана.</p>
           ) : (
             <List>
               {mealList.map((m) => (

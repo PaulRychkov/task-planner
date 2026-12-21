@@ -40,7 +40,7 @@ export function ScheduleRow({ item, now, onOpen, onComplete, busy }: DayRowProps
       secondary={scheduleLine(item, now)}
       muted={faded}
       selected={current}
-      className={cn(current && 'before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-bright')}
+      className={cn(current && 'before:absolute before:inset-y-0 before:left-0 before:w-1 before:rounded-[inherit] before:bg-bright')}
       leading={
         <span className="flex w-12 flex-col text-left tabular-nums leading-tight" data-testid="schedule-time">
           <span className={cn('text-secondary font-medium', faded ? 'text-muted' : 'text-ink')}>{minutesToTime(item.start)}</span>

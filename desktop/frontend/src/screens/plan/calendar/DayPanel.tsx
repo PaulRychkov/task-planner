@@ -38,7 +38,7 @@ export function DayPanel({ date, today, items, summary, features, actions, onOpe
         }
       >
         {items.length === 0 ? (
-          <p className="px-4 pb-2 text-body text-muted md:px-0" data-testid="day-empty">
+          <p className="pb-2 text-body text-muted" data-testid="day-empty">
             На этот день задач нет.
           </p>
         ) : (

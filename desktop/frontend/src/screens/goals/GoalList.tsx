@@ -53,9 +53,9 @@ export function GoalList({ goals, onOpen }: GoalListProps) {
         )}
       </Section>
       {past.length > 0 && (
-        <Section className="px-4 md:px-0" testid="goals-closed">
+        <Section testid="goals-closed">
           <Disclosure title={`Закрытые: ${past.length}`} testid="goals-closed-toggle">
-            <div className="-mx-4 md:mx-0">
+            <div>
               <List>
                 {past.map((g) => (
                   <GoalRow key={g.id} view={g} onOpen={onOpen} />

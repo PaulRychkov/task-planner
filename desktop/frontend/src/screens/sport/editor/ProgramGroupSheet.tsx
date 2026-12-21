@@ -33,7 +33,7 @@ export function ProgramGroupSheet({ group, known, first, last, onChange, onMove,
           <Stepper value={group.sets} max={40} label="Подходов за тренировку" testid="program-group-sets" onChange={(sets) => onChange({ ...group, sets })} />
         </StepRow>
         {known && known.exercises.length > 0 && (
-          <List className="-mx-4 mt-2 border-x-0 md:-mx-6 md:rounded-none md:border-x-0">
+          <List className="mt-2">
             {known.exercises.map((e) => {
               const on = chosen.has(e.name.toLowerCase())
               return (

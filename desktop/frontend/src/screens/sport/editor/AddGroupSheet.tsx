@@ -9,7 +9,7 @@ interface AddGroupSheetProps {
 export function AddGroupSheet({ groups, onPick, onClose }: AddGroupSheetProps) {
   return (
     <Sheet title="Добавить группу мышц" onClose={onClose} size="form" testid="add-group-sheet">
-      <List className="border-x-0 md:rounded-none md:border-x-0">
+      <List flush>
         {groups.map((name) => (
           <Row
             key={name}

@@ -25,7 +25,7 @@ function Conclusion({ overview, period }: { overview: Overview; period: number }
   const note = scoreNote(overview, period)
   return (
     <Section title={`Итог за ${days(period)}`} testid="diet-conclusion">
-      <div className="px-4 md:px-0">
+      <div>
         <p data-testid="diet-days" className="text-body text-ink">
           Записано: {days(overview.logged_days)} из {period}.
           {overview.score !== null && ` Польза рациона: ${num(overview.score)}.`}
@@ -51,7 +51,7 @@ function Conclusion({ overview, period }: { overview: Overview; period: number }
           </List>
         </div>
       ) : (
-        <p className="mt-1 px-4 text-body text-muted md:px-0">Заметных отклонений от нормы нет.</p>
+        <p className="mt-1 text-body text-muted">Заметных отклонений от нормы нет.</p>
       )}
     </Section>
   )
@@ -65,7 +65,7 @@ function Averages({ overview }: { overview: Overview }) {
   return (
     <Section title="В среднем за день" testid="macros">
       <MacroBars lines={lines} targets={overview.targets.values} />
-      <p className="mt-3 px-4 text-secondary text-muted md:px-0">{modeLine(overview.targets)}</p>
+      <p className="mt-3 text-secondary text-muted">{modeLine(overview.targets)}</p>
     </Section>
   )
 }
@@ -82,8 +82,8 @@ export function DietPage({ today, micro, onOpenDay, onClose }: DietPageProps) {
   const overview = useOverview(addDays(today, 1 - period), today)
   return (
     <Page title="Рацион" onClose={onClose} testid="diet-page">
-      <div className="-mx-4 md:mx-0">
-        <div className="px-4 md:px-0">
+      <div>
+        <div>
           <Segmented
             label="Период"
             value={String(period)}

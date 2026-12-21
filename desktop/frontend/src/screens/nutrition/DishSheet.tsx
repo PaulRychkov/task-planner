@@ -18,7 +18,7 @@ function MicroList({ dish }: { dish: DishView }) {
   const rest = (catalog.data?.nutrients ?? []).filter((d) => !MAIN_KEYS.includes(d.key) && (dish.total[d.key] ?? 0) > 0)
   if (rest.length === 0) return <p className="text-body text-muted">Подробный состав пока неизвестен.</p>
   return (
-    <List className="-mx-4 md:mx-0">
+    <List>
       {rest.map((d) => (
         <Row key={d.key} dense title={d.title} value={`${num(dish.total[d.key], fine(dish.total[d.key]))} ${d.unit}`} />
       ))}
@@ -46,7 +46,7 @@ export function DishSheet({ dish, micro, onEat, onClose }: DishSheetProps) {
         <p className="text-big font-semibold tabular-nums">{num(dish.total.kcal)} ккал</p>
         <p className="text-body text-ink2">{macroShort(dish.total)}</p>
         {(times || last) && <p className="mt-1 text-secondary text-muted">{[times, last].filter(Boolean).join(' · ')}</p>}
-        <div className="-mx-4 mt-4 md:mx-0">
+        <div className="mt-4">
           <List>
             {dish.items.map((item, i) => (
               <Row

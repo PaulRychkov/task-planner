@@ -52,12 +52,12 @@ function Facts({ view }: { view: GoalView }) {
         {g.deadline && <Row title="Срок" value={deadlineOf(view).replace('До ', '')} dense />}
       </List>
       {g.status === 'active' && view.progress !== null && (
-        <div className="px-4 pt-3 md:px-0">
+        <div className="pt-3">
           <Progress value={view.progress} target={1} tone={isDone(view) ? 'ok' : 'plain'} label={g.title} />
           <p className="mt-1 text-secondary text-muted">{Math.round(view.progress * 100)} % пути к цели</p>
         </div>
       )}
-      {g.details && <p className="whitespace-pre-line px-4 pt-3 text-body text-ink md:px-0">{g.details}</p>}
+      {g.details && <p className="whitespace-pre-line pt-3 text-body text-ink">{g.details}</p>}
     </>
   )
 }
@@ -113,7 +113,7 @@ export function GoalSheet({ view, onEdit, onClose }: GoalSheetProps) {
         )
       }
     >
-      <div className="pb-4 pt-2 md:px-6">
+      <div className="px-4 pb-4 pt-2 md:px-6">
         <Facts view={view} />
         <Journal goal={g} />
       </div>

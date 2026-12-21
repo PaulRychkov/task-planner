@@ -20,9 +20,10 @@ interface RowProps {
   pressLabel?: string
 }
 
-export function List({ children, className, testid }: { children: ReactNode; className?: string; testid?: string }) {
+export function List({ children, className, testid, flush }: { children: ReactNode; className?: string; testid?: string; flush?: boolean }) {
+  const frame = flush ? 'border-y border-hairline bg-surface' : 'rounded-2xl border border-hairline bg-surface md:rounded-xl [&>li:first-child]:rounded-t-[15px] [&>li:last-child]:rounded-b-[15px] md:[&>li:first-child]:rounded-t-[11px] md:[&>li:last-child]:rounded-b-[11px]'
   return (
-    <ul data-testid={testid} className={cn('border-y border-hairline bg-surface md:rounded-xl md:border', className)}>
+    <ul data-testid={testid} className={cn(frame, className)}>
       {children}
     </ul>
   )
@@ -82,7 +83,7 @@ export function Row({
           type="button"
           onClick={onPress}
           aria-label={pressLabel}
-          className={cn(area, 'text-left transition-colors', selected ? 'active:bg-tint-press' : 'active:bg-tint hover:bg-fill')}
+          className={cn(area, 'rounded-[inherit] text-left transition-colors', selected ? 'active:bg-tint-press' : 'active:bg-tint hover:bg-fill')}
         >
           {body}
         </button>

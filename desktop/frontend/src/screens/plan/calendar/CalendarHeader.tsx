@@ -24,7 +24,7 @@ const PHONE_VIEWS = DESKTOP_VIEWS.filter((item) => item.value !== 'day')
 export function CalendarHeader({ title, view, desktop, atToday, onShift, onToday, onView }: CalendarHeaderProps) {
   const current = PHONE_VIEWS.find((item) => item.value === view)?.label ?? 'Неделя'
   return (
-    <div className="flex flex-wrap items-center gap-x-1 px-2 pb-2 md:px-0">
+    <div className="flex flex-wrap items-center gap-x-1 pb-2">
       <IconButton icon={ChevronLeft} label="Назад" onClick={() => onShift(-1)} data-testid="calendar-prev" />
       <h2 className="min-w-max flex-1 text-center text-section font-semibold md:flex-none md:px-2 md:text-left" data-testid="calendar-title">
         {title}

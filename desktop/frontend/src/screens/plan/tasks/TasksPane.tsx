@@ -56,7 +56,7 @@ export function TasksPane({ onEdit }: TasksPaneProps) {
 
   return (
     <div data-testid="tasks-pane" className="md:max-w-[720px]">
-      <div className="grid gap-2 px-4 pb-4 md:grid-cols-[minmax(0,1fr)_240px] md:px-0">
+      <div className="grid gap-2 pb-4 md:grid-cols-[minmax(0,1fr)_240px]">
         <div className="relative">
           <Search size={20} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
           <TextInput type="search" value={query} placeholder="Найти задачу" aria-label="Найти задачу" className="pl-10" data-testid="task-search" onChange={(event) => setQuery(event.target.value)} />
@@ -75,7 +75,7 @@ export function TasksPane({ onEdit }: TasksPaneProps) {
           <>
             {groups.map((group) =>
               COLLAPSED.includes(group.key) ? (
-                <div key={group.key} className="mt-6 px-4 md:px-0" data-testid={`group-${group.key}`}>
+                <div key={group.key} className="mt-6" data-testid={`group-${group.key}`}>
                   <Disclosure title={`${group.title} · ${group.items.length}`}>{list(group)}</Disclosure>
                 </div>
               ) : (

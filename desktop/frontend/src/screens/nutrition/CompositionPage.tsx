@@ -13,7 +13,7 @@ export function CompositionPage({ date, today, onClose }: CompositionPageProps) 
   const overview = useDayOverview(date)
   return (
     <Page title={date === today ? 'Состав за сегодня' : `Состав за ${dayMonth(date)}`} onClose={onClose} testid="composition-page">
-      <div className="-mx-4 md:mx-0">
+      <div>
         <Await resource={overview} rows={5}>
           {(data) => <NutrientGroups overview={data} />}
         </Await>

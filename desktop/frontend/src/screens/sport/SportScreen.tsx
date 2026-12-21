@@ -32,7 +32,7 @@ function WeekFooter({ summary }: { summary: SportSummary }) {
   const parts = [`Тренировок за 7 дней: ${summary.workouts}`, `подходов: ${sets}`]
   if (summary.streak > 1) parts.push(`серия: ${summary.streak}`)
   return (
-    <p data-testid="week-summary" className="px-4 pt-2 text-secondary text-muted md:px-0">
+    <p data-testid="week-summary" className="pt-2 text-secondary text-muted">
       {parts.join(' · ')}
     </p>
   )
@@ -121,8 +121,12 @@ export default function SportScreen({ features }: { features: FeatureSwitches })
                       <Row
                         key={r.group}
                         testid="volume-row"
-                        title={r.group}
-                        value={volumeValue(r)}
+                        title={
+                          <span className="flex items-baseline justify-between gap-3">
+                            <span className="min-w-0 break-words">{r.group}</span>
+                            <span className="shrink-0 tabular-nums text-muted">{volumeValue(r)}</span>
+                          </span>
+                        }
                         secondary={
                           r.planned > 0 ? (
                             <span className="mt-2 block">
