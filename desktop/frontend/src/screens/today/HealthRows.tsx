@@ -31,6 +31,7 @@ function WorkoutRow({ today, weights }: { today: string; weights: boolean }) {
     <>
       <Row
         testid="today-workout"
+        wrap
         leading={<Dumbbell size={20} aria-hidden />}
         title={next.title}
         secondary={isToday ? 'Тренировка по программе сегодня' : `Следующая тренировка: ${relativeDay(next.date, today).toLowerCase()}`}
@@ -59,12 +60,13 @@ function CaloriesRow({ today }: { today: string }) {
   if (!data || !target) return null
   const eaten = data.days[0]?.total.kcal ?? 0
   const left = Math.round(target - eaten)
-  const title = eaten === 0 ? 'Питание не записано' : left >= 0 ? `Осталось ${num(left)} ккал` : `Выше нормы на ${num(-left)} ккал`
-  const secondary = eaten === 0 ? `Норма на день ${num(target)} ккал` : `Съедено ${num(eaten)} из ${num(target)} ккал`
+  const title = eaten === 0 ? 'Питание не записано' : left >= 0 ? `Осталось ${num(left)}\u00a0ккал` : `Выше нормы на ${num(-left)}\u00a0ккал`
+  const secondary = eaten === 0 ? `Норма на день ${num(target)}\u00a0ккал` : `Съедено ${num(eaten)} из ${num(target)}\u00a0ккал`
   return (
     <>
       <Row
         testid="today-calories"
+        wrap
         leading={<Flame size={20} aria-hidden />}
         title={title}
         secondary={secondary}
@@ -93,6 +95,7 @@ function BodyRow() {
     <>
       <Row
         testid="today-body"
+        wrap
         leading={<Scale size={20} aria-hidden />}
         title={title}
         secondary={secondary}

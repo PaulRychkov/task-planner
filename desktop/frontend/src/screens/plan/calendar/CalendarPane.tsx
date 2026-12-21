@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FeatureSwitches } from '../../../features'
-import { addDays, addMonths, dayMonth, monthTitle, weekRange, weekdayFull } from '../../../lib/dates'
+import { addDays, addMonths, dayMonth, monthTitle, weekRange, weekSpan, weekdayFull } from '../../../lib/dates'
 import { useToday } from '../../../lib/useToday'
 import type { Occurrence, Task } from '../../../types'
 import { Await, useDesktop } from '../../../ui'
@@ -23,7 +23,7 @@ function titleFor(view: CalendarView, selected: string): string {
   if (view === 'month') return monthTitle(selected)
   if (view === 'day') return `${weekdayFull(selected)}, ${dayMonth(selected)}`
   const week = weekRange(selected)
-  return `${dayMonth(week[0])} – ${dayMonth(week[6])}`
+  return weekSpan(week[0], week[6])
 }
 
 function shifted(view: CalendarView, selected: string, direction: -1 | 1): string {

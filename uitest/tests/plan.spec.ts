@@ -62,6 +62,13 @@ test('the month is switched and the view menu offers the week as a list on the p
   await page.getByTestId('calendar-view').click()
   await page.getByTestId('view-week').click()
   await expect(page.getByTestId('agenda')).toContainText('Дело на неделе')
+  await expect(page.getByTestId('calendar-title')).toHaveText(/^(\d{1,2}–\d{1,2} [а-я]+|\d{1,2} [а-я]+ – \d{1,2} [а-я]+)$/)
+  const header = await page.getByTestId('calendar-title').boundingBox()
+  const menu = await page.getByTestId('calendar-view').boundingBox()
+  expect(Math.abs((header?.y ?? 0) + (header?.height ?? 0) / 2 - ((menu?.y ?? 0) + (menu?.height ?? 0) / 2))).toBeLessThan(8)
+  const titleBox = await page.getByTestId('agenda').getByTestId('occurrence-row').first().getByText('Дело на неделе').boundingBox()
+  const listBox = await page.getByTestId('agenda').getByTestId('occurrence-row').first().boundingBox()
+  expect((titleBox?.x ?? 0) - (listBox?.x ?? 0)).toBeLessThan(24)
   await shot(page, 'plan-week')
 })
 

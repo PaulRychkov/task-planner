@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { count } from '../../../lib/format'
-import { isRoutine, titleOf } from '../../../lib/occurrences'
+import { isRoutine, timeLabel, titleOf } from '../../../lib/occurrences'
 import type { Occurrence } from '../../../types'
 import { List, Row, cn } from '../../../ui'
 import { OccurrenceRow } from '../../today/OccurrenceRow'
@@ -27,8 +27,9 @@ export function DayList({ date, today, items, actions, onOpen }: DayListProps) {
   const [expanded, setExpanded] = useState(false)
   const routines = items.filter(isRoutine)
   const single = items.filter((o) => !isRoutine(o))
+  const timed = items.some((o) => timeLabel(o) !== '')
   const row = (o: Occurrence) => (
-    <OccurrenceRow key={o.id} occurrence={o} today={today} onOpen={() => onOpen(o)} onComplete={() => actions.complete(o)} busy={actions.busy} />
+    <OccurrenceRow key={o.id} occurrence={o} today={today} showTime={timed} onOpen={() => onOpen(o)} onComplete={() => actions.complete(o)} busy={actions.busy} />
   )
   return (
     <List>

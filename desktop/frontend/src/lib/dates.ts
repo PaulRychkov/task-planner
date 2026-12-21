@@ -108,6 +108,13 @@ export function dayMonth(s: string): string {
   return `${d.getDate()} ${MONTHS_RU_GEN[d.getMonth()]}`
 }
 
+export function weekSpan(from: string, to: string): string {
+  const a = fromISO(from)
+  const b = fromISO(to)
+  if (a.getMonth() === b.getMonth()) return `${a.getDate()}–${b.getDate()} ${MONTHS_RU_GEN[b.getMonth()]}`
+  return `${dayMonth(from)} – ${dayMonth(to)}`
+}
+
 export function dateLabel(s: string): string {
   const year = fromISO(s).getFullYear()
   return year === new Date().getFullYear() ? dayMonth(s) : `${dayMonth(s)} ${year}`
