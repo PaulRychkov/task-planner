@@ -27,11 +27,11 @@ export function Segmented<T extends string>({ value, options, onChange, label, c
             aria-selected={selected}
             data-testid={option.testid}
             onClick={() => onChange(option.value)}
-            className="flex min-h-control flex-1 shrink-0 items-stretch md:min-h-control-md md:flex-none"
+            className="flex min-h-control min-w-max flex-1 shrink-0 items-stretch md:min-h-control-md md:flex-none"
           >
             <span
               className={cn(
-                'flex min-h-10 w-full items-center justify-center rounded-xl px-2 py-1 text-center text-body transition-colors md:min-h-9 md:px-4',
+                'flex min-h-10 w-full items-center justify-center whitespace-nowrap rounded-xl px-2 py-1 text-center text-body transition-colors md:min-h-9 md:px-4',
                 selected ? 'bg-tint font-semibold text-ink' : 'font-medium text-ink2 hover:bg-fill',
               )}
             >

@@ -724,3 +724,18 @@ func TestDishesWithoutKnownCompositionHaveNoScoreAndRankLast(t *testing.T) {
 		}
 	}
 }
+
+func TestDietFindingsReadAsRussianNumbersWithTheUnitAfterBoth(t *testing.T) {
+	low, _ := NutrientView{Nutrient: Nutrient{Title: "Калории", Unit: "ккал"}, Average: 1437.4, Target: 2500, Status: "low"}.finding()
+	if low.Text != "Калории: в среднем 1\u00a0437 из 2\u00a0500 ккал" {
+		t.Fatalf("got %q", low.Text)
+	}
+	high, _ := NutrientView{Nutrient: Nutrient{Title: "Соль", Unit: "г"}, Average: 6.14, Target: 5, Status: "high"}.finding()
+	if high.Text != "Соль: в среднем 6,1 г, верхняя граница 5 г" {
+		t.Fatalf("got %q", high.Text)
+	}
+	fiber, _ := NutrientView{Nutrient: Nutrient{Title: "Клетчатка", Unit: "г"}, Average: 18.44, Target: 35, Status: "bit_low"}.finding()
+	if fiber.Text != "Клетчатка: в среднем 18,4 из 35 г" {
+		t.Fatalf("got %q", fiber.Text)
+	}
+}

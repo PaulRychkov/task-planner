@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/PaulRychkov/task-planner/backend/internal/foods"
@@ -381,13 +382,13 @@ func (v NutrientView) finding() (Finding, bool) {
 	var text string
 	switch v.Status {
 	case "low", "bit_low":
-		text = fmt.Sprintf("%s: в среднем %g %s из %g", v.Title, v.Average, v.Unit, v.Target)
+		text = fmt.Sprintf("%s: в среднем %s из %s %s", v.Title, russianNumber(v.Average), russianNumber(v.Target), v.Unit)
 	case "high":
 		limit := v.Target
 		if v.Ceiling > 0 && v.Average > v.Ceiling {
 			limit = v.Ceiling
 		}
-		text = fmt.Sprintf("%s: в среднем %g %s, верхняя граница %g", v.Title, v.Average, v.Unit, limit)
+		text = fmt.Sprintf("%s: в среднем %s %s, верхняя граница %s %s", v.Title, russianNumber(v.Average), v.Unit, russianNumber(limit), v.Unit)
 		if len(v.From) > 0 {
 			text += ", больше всего даёт " + v.From[0].Name
 		}
@@ -525,4 +526,23 @@ func (s *Service) Dishes(ctx context.Context, order string, from, to *models.Dat
 		kept = kept[:limit]
 	}
 	return kept, nil
+}
+
+func russianNumber(v float64) string {
+	text := strconv.FormatFloat(math.Round(v*10)/10, 'f', -1, 64)
+	if math.Abs(v) >= 100 {
+		text = strconv.FormatFloat(math.Round(v), 'f', 0, 64)
+	}
+	whole, fraction, _ := strings.Cut(text, ".")
+	sign := ""
+	if strings.HasPrefix(whole, "-") {
+		sign, whole = "-", whole[1:]
+	}
+	for i := len(whole) - 3; i > 0; i -= 3 {
+		whole = whole[:i] + "\u00a0" + whole[i:]
+	}
+	if fraction != "" {
+		return sign + whole + "," + fraction
+	}
+	return sign + whole
 }
