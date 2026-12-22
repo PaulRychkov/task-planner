@@ -1,4 +1,4 @@
-import { num } from '../../wellness'
+import { num, plural } from '../../wellness'
 import type { DishView, FoodItem, Meal, Nutrients, Targets } from '../../wellness'
 
 export const MEAL_KINDS: { key: Meal['kind']; title: string }[] = [
@@ -54,6 +54,14 @@ export const macroShort = (total: Nutrients, digits = 0): string =>
 export const macroLine = (total: Nutrients): string => `${num(total.kcal)} ккал · ${macroShort(total)}`
 
 export const fine = (v: number): number => (v < 10 ? 1 : 0)
+
+const fineNum = (v: number | undefined): string => num(v, fine(v ?? 0))
+
+export const macroFine = (total: Nutrients): string => `Б ${fineNum(total.protein)} · Ж ${fineNum(total.fat)} · У ${fineNum(total.carbs)}`
+
+export const gramsText = (v: number | undefined): string => `${fineNum(v)} г`
+
+export const timesText = (n: number): string => (n > 0 ? `${n} ${plural(n, 'раз', 'раза', 'раз')}` : '')
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 

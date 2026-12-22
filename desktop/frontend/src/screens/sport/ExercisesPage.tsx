@@ -26,7 +26,7 @@ export function ExercisesPage({ onClose }: { onClose: () => void }) {
           if (withLast.length === 0 && (summary.data?.last.length ?? 0) === 0) {
             return (
               <Empty testid="exercises-empty" title="Весов пока нет">
-                Рабочие веса появятся после первой тренировки с упражнениями.
+                Запишите упражнения с весом и повторами в тренировке: здесь останется последний и лучший результат по каждому.
               </Empty>
             )
           }
@@ -38,7 +38,7 @@ export function ExercisesPage({ onClose }: { onClose: () => void }) {
                     {g.exercises
                       .filter((e) => e.last)
                       .map((e) => (
-                        <Row key={e.name} testid="exercise-weight" title={e.name} secondary={noteOf(e.last!)} value={valueOf(e.last!)} />
+                        <Row key={e.name} testid="exercise-weight" title={e.name} secondary={noteOf(e.last!)} value={<span className="font-semibold tabular-nums text-ink">{valueOf(e.last!)}</span>} wrap />
                       ))}
                   </List>
                 </Section>

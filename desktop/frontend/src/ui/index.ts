@@ -1,4 +1,5 @@
-export { Button, IconButton, Fab } from './Button'
+export { Button, IconButton } from './Button'
+export { AddAction } from './AddAction'
 export type { ButtonVariant } from './Button'
 export { Row, List } from './Row'
 export { Section } from './Section'

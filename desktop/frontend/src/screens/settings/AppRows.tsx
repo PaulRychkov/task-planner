@@ -1,6 +1,6 @@
-import { Power, RefreshCw, X } from 'lucide-react'
+import { CircleAlert, Monitor, Power, RefreshCw, Smartphone, X } from 'lucide-react'
 import { androidHost, hasLifecycle, usePhoneChecks, type LifecycleControl } from '../../lifecycle'
-import { Button, List, Row, Section, SwitchRow } from '../../ui'
+import { Button, List, Row, Section, Switch } from '../../ui'
 
 export function PhoneProblems() {
   const checks = usePhoneChecks().filter((check) => check.state !== 'ok')
@@ -13,8 +13,10 @@ export function PhoneProblems() {
           <Row
             key={check.id}
             testid={`check-${check.id}`}
+            leading={<CircleAlert size={20} className="text-danger" aria-hidden />}
             title={check.title}
             secondary={check.detail}
+            wrap
             trailing={
               check.action ? (
                 <Button variant="text" className="mr-2 shrink-0" onClick={() => host.openCheck(check.id)}>
@@ -36,16 +38,16 @@ export function AppRows({ lifecycle }: { lifecycle: LifecycleControl }) {
   return (
     <Section title="Приложение" testid="app-section">
       <List>
-        <SwitchRow
+        <Row
+          leading={androidHost ? <Smartphone size={20} aria-hidden /> : <Monitor size={20} aria-hidden />}
           title="Работать в фоне"
+          wrap
           secondary={
             selfRestore
               ? `Если ${closing}, приложение останется в фоне и само включится после выгрузки`
               : `Если ${closing}, появится вопрос, и после подтверждения приложение само не вернётся`
           }
-          checked={selfRestore}
-          onChange={change}
-          testid="self-restore"
+          trailing={<Switch checked={selfRestore} onChange={change} label="Работать в фоне" testid="self-restore" />}
         />
         <Row testid="app-close" leading={<X size={20} aria-hidden />} title={androidHost ? 'Закрыть приложение' : 'Закрыть окно'} onPress={close} />
         <Row testid="app-exit" leading={<Power size={20} className="text-danger" aria-hidden />} title="Выключить полностью" onPress={() => ask('exit')} />

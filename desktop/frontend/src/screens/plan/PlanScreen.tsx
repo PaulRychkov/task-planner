@@ -1,8 +1,7 @@
-import { Plus } from 'lucide-react'
 import type { FeatureSwitches } from '../../features'
 import { selectPlanTab, useRoute, type PlanTab } from '../../nav/router'
 import { Screen } from '../../shell/Screen'
-import { Button, Fab, Segmented } from '../../ui'
+import { AddAction, Segmented } from '../../ui'
 import { CalendarPane } from './calendar/CalendarPane'
 import { useTaskEditor } from './editor/useTaskEditor'
 import { TasksPane } from './tasks/TasksPane'
@@ -20,11 +19,7 @@ export default function PlanScreen({ features }: { features: FeatureSwitches }) 
       testid="plan-screen"
       title="План"
       width="wide"
-      actions={
-        <Button variant="primary" icon={Plus} className="hidden md:inline-flex" onClick={() => editor.open(null)} data-testid="task-add">
-          Добавить задачу
-        </Button>
-      }
+      actions={<AddAction label="Добавить задачу" onClick={() => editor.open(null)} testid="task-add" />}
     >
       <div className="pb-4">
         <Segmented value={planTab} options={TABS} onChange={selectPlanTab} label="Раздел плана" />
@@ -34,7 +29,6 @@ export default function PlanScreen({ features }: { features: FeatureSwitches }) 
       ) : (
         <TasksPane onEdit={(task) => editor.open(task)} />
       )}
-      <Fab icon={Plus} label="Добавить задачу" onClick={() => editor.open(null)} data-testid="task-add-fab" />
       {editor.element}
     </Screen>
   )

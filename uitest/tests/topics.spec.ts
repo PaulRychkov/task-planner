@@ -42,6 +42,17 @@ test('a topic is added inside another one and shown with an indent and its task 
   await shot(page, 'topics')
 })
 
+test('a description is shown under the name and a child topic keeps its guide line', async ({ page, request }) => {
+  const work = await seedTopic(request, 'Работа')
+  await seedTopic(request, 'Проект «Омега»', work.id, 'Подготовка к сдаче первого этапа и согласование состава работ с заказчиком до конца квартала')
+  await openSection(page, 'topics')
+  const child = page.getByTestId('topic-row').nth(1)
+  await expect(child).toContainText('Подготовка к сдаче первого этапа')
+  const box = await child.getByText('Подготовка к сдаче', { exact: false }).boundingBox()
+  expect(box!.height).toBeGreaterThan(20)
+  await noSideScroll(page)
+})
+
 test('a topic cannot become its own descendant and an empty name is explained', async ({ page, request }) => {
   const work = await seedTopic(request, 'Работа')
   await seedTopic(request, 'Отчёты', work.id)

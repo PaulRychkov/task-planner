@@ -1,13 +1,21 @@
 import type { ActivityKind, MeasuredBy, RecurrenceKind, RecurrenceParams, Task, TaskInput } from '../../../types'
 import { minutesToTime, timeToMinutes } from '../../../lib/dates'
 import { MIN_PRIORITY } from '../../../lib/priority'
+import { taskIsGoal, taskIsTimed } from '../../../lib/occurrences'
 import { SR_PRESETS } from '../../../lib/recurrence'
 
 export type TimeMode = 'none' | 'timed' | 'allday'
 
+export type TaskType = 'todo' | 'goal' | 'event'
+
+export const GOAL_DEFAULT_MINUTES = 30
+export const GOAL_MIN_MINUTES = 5
+export const EVENT_DEFAULT_MINUTES = 60
+
 export const CUSTOM_SCHEME = -1
 
 export interface TaskDraft {
+  type: TaskType
   title: string
   description: string
   topicId: string
@@ -35,6 +43,12 @@ export type DraftErrors = Partial<Record<'title' | 'weekdays' | 'scheme' | 'dayO
 const DEFAULT_WEEKDAYS = [1, 3, 5]
 const DEFAULT_TIME = '09:00'
 
+export function typeOfTask(task: Task | null): TaskType {
+  if (!task) return 'todo'
+  if (taskIsTimed(task)) return 'event'
+  return taskIsGoal(task) ? 'goal' : 'todo'
+}
+
 function schemeOf(intervals: number[] | undefined): number {
   if (!intervals) return 0
   const key = intervals.join(',')
@@ -49,6 +63,7 @@ export function draftFromTask(task: Task | null, date: string): TaskDraft {
   const params: RecurrenceParams = task?.recurrence_params ?? {}
   const timed = task?.start_time_minutes != null
   return {
+    type: typeOfTask(task),
     title: task?.title ?? '',
     description: task?.description ?? '',
     topicId: task?.topic_id ?? '',
@@ -70,6 +85,24 @@ export function draftFromTask(task: Task | null, date: string): TaskDraft {
     priority: Math.max(MIN_PRIORITY, task?.priority ?? MIN_PRIORITY),
     active: task?.is_active ?? true,
   }
+}
+
+export function draftWithType(draft: TaskDraft, type: TaskType): Partial<TaskDraft> {
+  const leavingEvent = draft.type === 'event'
+  const untimed: TimeMode = draft.mode === 'timed' ? 'none' : draft.mode
+  if (type === 'event') {
+    return { type, mode: 'timed', effort: 0, duration: draft.duration > 0 ? draft.duration : EVENT_DEFAULT_MINUTES }
+  }
+  const base = { type, mode: untimed, duration: leavingEvent ? 0 : draft.duration }
+  if (type === 'goal') return { ...base, effort: draft.effort >= GOAL_MIN_MINUTES ? draft.effort : GOAL_DEFAULT_MINUTES }
+  return { ...base, effort: 0 }
+}
+
+export function normalizeDraft(stored: Partial<TaskDraft>, fallback: TaskDraft): TaskDraft {
+  const merged = { ...fallback, ...stored }
+  if (stored.type) return merged
+  const type: TaskType = merged.mode === 'timed' ? 'event' : merged.effort > 0 ? 'goal' : 'todo'
+  return { ...merged, type }
 }
 
 export function intervalsOf(draft: TaskDraft): number[] {
@@ -107,14 +140,14 @@ export function validateDraft(draft: TaskDraft): DraftErrors {
     const day = Number(draft.dayOfMonth)
     if (!Number.isInteger(day) || day < 1 || day > 31) errors.dayOfMonth = 'Число от 1 до 31'
   }
-  if (draft.mode === 'timed' && timeToMinutes(draft.time) === null) errors.time = 'Укажите время'
+  if (draft.type === 'event' && timeToMinutes(draft.time) === null) errors.time = 'Укажите время'
   return errors
 }
 
 export function draftToInput(draft: TaskDraft, task: Task | null): TaskInput {
   const keepDates = task !== null && task.recurrence_kind === 'once' && draft.kind === 'once' && draft.date === originalDate(task)
-  const timed = draft.mode === 'timed'
-  const effort = !timed && draft.effort > 0 ? draft.effort : null
+  const timed = draft.type === 'event'
+  const effort = draft.type === 'goal' && draft.effort > 0 ? draft.effort : null
   const duration = effort === null && draft.duration > 0 ? draft.duration : null
   return {
     title: draft.title.trim(),
@@ -127,7 +160,7 @@ export function draftToInput(draft: TaskDraft, task: Task | null): TaskInput {
     start_time_minutes: timed ? timeToMinutes(draft.time) : null,
     estimated_duration_minutes: duration,
     effort_minutes: effort,
-    all_day: draft.mode === 'allday',
+    all_day: !timed && draft.mode === 'allday',
     requires_pomodoro: draft.pomodoro,
     activity_kind: draft.activity,
     confirm_start: timed && draft.confirmStart,

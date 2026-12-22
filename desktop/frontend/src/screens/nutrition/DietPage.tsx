@@ -3,8 +3,10 @@ import { useOverview } from '../../data/queries'
 import { addDays } from '../../lib/dates'
 import { num, plural } from '../../wellness'
 import type { Overview } from '../../wellness'
-import { Await, Empty, List, Page, Row, Section, Segmented } from '../../ui'
+import { Panel, StatTiles } from '../../components/wellness/blocks'
+import { Await, Empty, Page, Section, Segmented } from '../../ui'
 import { CaloriesChart } from './CaloriesChart'
+import { Findings } from './Findings'
 import { MacroBars } from './MacroBars'
 import { NutrientGroups } from './NutrientGroups'
 import { HEADLINE, modeLine } from './nutritionText'
@@ -23,36 +25,22 @@ function scoreNote(overview: Overview, period: number): string | null {
 
 function Conclusion({ overview, period }: { overview: Overview; period: number }) {
   const note = scoreNote(overview, period)
+  const tiles = [{ label: 'Записано', value: `${days(overview.logged_days)} из ${period}`, testid: 'diet-days' }]
+  if (overview.score !== null) tiles.push({ label: 'Польза рациона', value: num(overview.score), testid: 'diet-score' })
   return (
     <Section title={`Итог за ${days(period)}`} testid="diet-conclusion">
-      <div>
-        <p data-testid="diet-days" className="text-body text-ink">
-          Записано: {days(overview.logged_days)} из {period}.
-          {overview.score !== null && ` Польза рациона: ${num(overview.score)}.`}
-        </p>
+      <Panel>
+        <StatTiles items={tiles} />
         {note && (
-          <p data-testid="score-note" className="mt-1 text-body text-muted">
+          <p data-testid="score-note" className="mt-3 text-body text-ink2">
             {note}
           </p>
         )}
-        <p className="mt-1 text-secondary text-muted">Не считаются сегодняшний день и дни, где записано меньше половины нормы калорий, если есть полные.</p>
-      </div>
-      {overview.findings.length > 0 ? (
-        <div data-testid="findings" className="mt-2">
-          <List>
-            {overview.findings.map((f) => (
-              <Row
-                key={f.key}
-                title={f.text}
-                wrap
-                leading={<span className={f.status === 'bit_low' ? 'h-2 w-2 rounded-full bg-accent' : 'h-2 w-2 rounded-full bg-danger'} aria-hidden />}
-              />
-            ))}
-          </List>
+        <p className="mt-3 text-secondary text-muted">Не считаются сегодняшний день и дни, где записано меньше половины нормы калорий, если есть полные.</p>
+        <div className="mt-3 border-t border-hairline pt-3">
+          {overview.findings.length > 0 ? <Findings findings={overview.findings} /> : <p className="text-body text-muted">Заметных отклонений от нормы нет.</p>}
         </div>
-      ) : (
-        <p className="mt-1 text-body text-muted">Заметных отклонений от нормы нет.</p>
-      )}
+      </Panel>
     </Section>
   )
 }
@@ -64,8 +52,10 @@ function Averages({ overview }: { overview: Overview }) {
   }))
   return (
     <Section title="В среднем за день" testid="macros">
-      <MacroBars lines={lines} targets={overview.targets.values} />
-      <p className="mt-3 text-secondary text-muted">{modeLine(overview.targets)}</p>
+      <Panel>
+        <MacroBars lines={lines} targets={overview.targets.values} />
+        <p className="mt-4 border-t border-hairline pt-3 text-secondary text-muted">{modeLine(overview.targets)}</p>
+      </Panel>
     </Section>
   )
 }

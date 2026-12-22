@@ -1,11 +1,14 @@
+import { useMemo } from 'react'
 import { Plus } from 'lucide-react'
 import type { FeatureSwitches } from '../../../features'
 import { dayMonth, relativeDay, weekdayFull } from '../../../lib/dates'
+import { planDay } from '../../../lib/dayPlan'
+import { useNowMinutes } from '../../../lib/useToday'
 import type { Occurrence } from '../../../types'
 import type { DaySummary } from '../../../wellness'
-import { Button, Section } from '../../../ui'
+import { Button } from '../../../ui'
 import DayRecords from '../../../components/wellness/DayRecords'
-import { DayList } from './DayList'
+import { DayView } from '../../today/DayView'
 import type { OccurrenceActions } from '../../today/occurrenceActions'
 
 interface DayPanelProps {
@@ -27,25 +30,29 @@ export function dayTitle(date: string, today: string): string {
 }
 
 export function DayPanel({ date, today, items, summary, features, actions, onOpen, onAdd }: DayPanelProps) {
+  const clock = useNowMinutes()
+  const now = date === today ? clock : null
+  const plan = useMemo(() => planDay(items, date, now), [items, date, now])
+  const empty = plan.schedule.length + plan.goals.length + plan.tasks.length === 0
   return (
     <div data-testid="day-panel">
-      <Section
-        title={dayTitle(date, today)}
-        action={
-          <Button variant="text" icon={Plus} onClick={() => onAdd(date)} data-testid="day-add-task">
-            Задача
-          </Button>
-        }
-      >
-        {items.length === 0 ? (
-          <p className="pb-2 text-body text-muted" data-testid="day-empty">
-            На этот день задач нет.
-          </p>
-        ) : (
-          <DayList date={date} today={today} items={items} actions={actions} onOpen={onOpen} />
-        )}
-      </Section>
-      <DayRecords date={date} today={today} day={summary} features={features} />
+      <div className="flex min-h-11 items-center justify-between gap-3 px-1 md:px-0">
+        <h2 className="min-w-0 text-section font-semibold">{dayTitle(date, today)}</h2>
+        <Button variant="text" icon={Plus} onClick={() => onAdd(date)} data-testid="day-add-task">
+          Задача
+        </Button>
+      </div>
+      {empty && (
+        <p className="px-1 pb-2 text-body text-muted md:px-0" data-testid="day-empty">
+          На этот день задач нет.
+        </p>
+      )}
+      <div>
+        <DayView quiet plan={plan} date={date} today={today} now={now} actions={actions} onOpen={onOpen} />
+      </div>
+      <div className="mt-6">
+        <DayRecords date={date} today={today} day={summary} features={features} />
+      </div>
     </div>
   )
 }

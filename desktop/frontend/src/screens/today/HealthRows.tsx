@@ -1,10 +1,10 @@
-import { useState } from 'react'
-import { Dumbbell, Flame, Scale } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Dumbbell, Flame, Scale, type LucideIcon } from 'lucide-react'
 import { useBody, useDayOverview, useSportSummary, useWorkoutsOn } from '../../data/queries'
 import type { FeatureSwitches } from '../../features'
 import { relativeDay } from '../../lib/dates'
 import { navigate } from '../../nav/router'
-import { Button, List, Row } from '../../ui'
+import { Button, List, cn } from '../../ui'
 import { num } from '../../wellness'
 import MeasureSheet from '../goals/MeasureSheet'
 import MealEditor from '../nutrition/editor/MealEditor'
@@ -15,6 +15,34 @@ interface HealthRowsProps {
   today: string
 }
 
+interface HealthCardProps {
+  testid: string
+  icon: LucideIcon
+  title: ReactNode
+  secondary?: ReactNode
+  onOpen: () => void
+  action?: { label: string; testid: string; onPress: () => void }
+}
+
+function HealthCard({ testid, icon: Icon, title, secondary, onOpen, action }: HealthCardProps) {
+  return (
+    <li data-testid={testid} className="relative after:absolute after:bottom-0 after:left-4 after:right-0 after:h-px after:bg-hairline last:after:hidden">
+      <button type="button" onClick={onOpen} className="flex w-full min-w-0 items-start gap-3 min-h-11 rounded-[inherit] px-4 py-2.5 text-left transition-colors active:bg-tint hover:bg-fill">
+        <Icon size={20} className="mt-0.5 shrink-0 text-ink2" aria-hidden />
+        <span className="min-w-0 flex-1 break-words text-body">{title}</span>
+      </button>
+      <div className={cn('flex items-center gap-3 pl-[52px]', action ? 'min-h-11 pb-1 pr-2' : 'pb-3 pr-4')}>
+        <span className="min-w-0 flex-1 break-words text-secondary text-muted">{secondary}</span>
+        {action && (
+          <Button variant="tonal" className="shrink-0" onClick={action.onPress} data-testid={action.testid}>
+            {action.label}
+          </Button>
+        )}
+      </div>
+    </li>
+  )
+}
+
 function WorkoutRow({ today, weights }: { today: string; weights: boolean }) {
   const summary = useSportSummary()
   const done = useWorkoutsOn(today)
@@ -23,27 +51,19 @@ function WorkoutRow({ today, weights }: { today: string; weights: boolean }) {
   const finished = done.data?.find((w) => w.data.status !== 'skipped')
   if (!summary.data || !done.data) return null
   if (finished) {
-    return <Row testid="today-workout" leading={<Dumbbell size={20} aria-hidden />} title={finished.data.title} secondary="Тренировка записана" onPress={() => navigate('sport')} chevron />
+    return <HealthCard testid="today-workout" icon={Dumbbell} title={finished.data.title} secondary="Тренировка записана" onOpen={() => navigate('sport')} />
   }
   if (!next) return null
   const isToday = next.date === today
   return (
     <>
-      <Row
+      <HealthCard
         testid="today-workout"
-        wrap
-        leading={<Dumbbell size={20} aria-hidden />}
+        icon={Dumbbell}
         title={next.title}
-        secondary={isToday ? 'Тренировка по программе сегодня' : `Следующая тренировка: ${relativeDay(next.date, today).toLowerCase()}`}
-        onPress={isToday ? undefined : () => navigate('sport')}
-        chevron={!isToday}
-        trailing={
-          isToday ? (
-            <Button variant="text" className="mr-2 shrink-0" onClick={() => setWriting(true)} data-testid="today-workout-record">
-              Записать
-            </Button>
-          ) : undefined
-        }
+        secondary={isToday ? 'Тренировка сегодня' : `Следующая: ${relativeDay(next.date, today).toLowerCase()}`}
+        onOpen={() => navigate('sport')}
+        action={isToday ? { label: 'Записать', testid: 'today-workout-record', onPress: () => setWriting(true) } : undefined}
       />
       {writing && (
         <WorkoutEditor date={today} planned={next} weights={weights} onClose={() => setWriting(false)} onSaved={() => setWriting(false)} />
@@ -64,18 +84,13 @@ function CaloriesRow({ today }: { today: string }) {
   const secondary = eaten === 0 ? `Норма на день ${num(target)}\u00a0ккал` : `Съедено ${num(eaten)} из ${num(target)}\u00a0ккал`
   return (
     <>
-      <Row
+      <HealthCard
         testid="today-calories"
-        wrap
-        leading={<Flame size={20} aria-hidden />}
+        icon={Flame}
         title={title}
         secondary={secondary}
-        onPress={() => navigate('nutrition')}
-        trailing={
-          <Button variant="text" className="mr-2 shrink-0" onClick={() => setAdding(true)} data-testid="today-meal-add">
-            Добавить
-          </Button>
-        }
+        onOpen={() => navigate('nutrition')}
+        action={{ label: 'Добавить', testid: 'today-meal-add', onPress: () => setAdding(true) }}
       />
       {adding && <MealEditor date={today} onClose={() => setAdding(false)} onSaved={() => setAdding(false)} />}
     </>
@@ -93,18 +108,13 @@ function BodyRow() {
   const secondary = trend !== null ? `${trend > 0 ? '+' : '−'}${num(Math.abs(trend), 1)} кг за неделю` : 'Замеров пока мало'
   return (
     <>
-      <Row
+      <HealthCard
         testid="today-body"
-        wrap
-        leading={<Scale size={20} aria-hidden />}
+        icon={Scale}
         title={title}
         secondary={secondary}
-        onPress={() => navigate('goals')}
-        trailing={
-          <Button variant="text" className="mr-2 shrink-0" onClick={() => setMeasuring(true)} data-testid="today-body-measure">
-            Замерить
-          </Button>
-        }
+        onOpen={() => navigate('goals')}
+        action={{ label: 'Замерить', testid: 'today-body-measure', onPress: () => setMeasuring(true) }}
       />
       {measuring && <MeasureSheet onClose={() => setMeasuring(false)} />}
     </>

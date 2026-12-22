@@ -1,16 +1,17 @@
 import { useState } from 'react'
 import type { FeatureSwitches } from '../../../features'
-import { addDays, addMonths, dayMonth, monthTitle, weekRange, weekSpan, weekdayFull } from '../../../lib/dates'
+import { addDays, addMonths, dayMonth, fromISO, monthTitle, weekRange, weekSpan, weekdayFull } from '../../../lib/dates'
 import { useToday } from '../../../lib/useToday'
+import { isDesktop } from '../../../nav/router'
 import type { Occurrence, Task } from '../../../types'
 import { Await, useDesktop } from '../../../ui'
 import { OccurrenceSheet } from '../../today/OccurrenceSheet'
 import { useOccurrenceActions } from '../../today/occurrenceActions'
-import { Agenda } from './Agenda'
 import { CalendarHeader, type CalendarView } from './CalendarHeader'
 import { DayPanel } from './DayPanel'
 import { MonthGrid } from './MonthGrid'
 import { TimeGrid } from './TimeGrid'
+import { WeekStrip } from './WeekStrip'
 import { useCalendarData } from './useCalendarData'
 
 interface CalendarPaneProps {
@@ -19,8 +20,14 @@ interface CalendarPaneProps {
   onEdit: (task: Task) => void
 }
 
-function titleFor(view: CalendarView, selected: string): string {
-  if (view === 'month') return monthTitle(selected)
+function monthLabel(selected: string, today: string, desktop: boolean): string {
+  const title = monthTitle(selected)
+  const sameYear = fromISO(selected).getFullYear() === fromISO(today).getFullYear()
+  return desktop || !sameYear ? title : title.replace(/\s\d{4}$/, '')
+}
+
+function titleFor(view: CalendarView, selected: string, today: string, desktop: boolean): string {
+  if (view === 'month') return monthLabel(selected, today, desktop)
   if (view === 'day') return `${weekdayFull(selected)}, ${dayMonth(selected)}`
   const week = weekRange(selected)
   return weekSpan(week[0], week[6])
@@ -35,7 +42,7 @@ export function CalendarPane({ features, onAdd, onEdit }: CalendarPaneProps) {
   const desktop = useDesktop()
   const today = useToday()
   const [selected, setSelected] = useState(today)
-  const [chosenView, setView] = useState<CalendarView>('month')
+  const [chosenView, setView] = useState<CalendarView>(() => (isDesktop() ? 'month' : 'week'))
   const [openId, setOpenId] = useState<string | null>(null)
   const actions = useOccurrenceActions()
   const data = useCalendarData(selected, features)
@@ -72,7 +79,7 @@ export function CalendarPane({ features, onAdd, onEdit }: CalendarPaneProps) {
   return (
     <div data-testid="calendar-pane">
       <CalendarHeader
-        title={titleFor(view, selected)}
+        title={titleFor(view, selected, today, desktop)}
         view={view}
         desktop={desktop}
         atToday={atToday}
@@ -96,7 +103,19 @@ export function CalendarPane({ features, onAdd, onEdit }: CalendarPaneProps) {
               </>
             )}
             {view === 'week' && desktop && <TimeGrid dates={weekRange(selected)} today={today} byDate={data.byDate} onOpen={open} />}
-            {view === 'week' && !desktop && <Agenda dates={weekRange(selected)} today={today} byDate={data.byDate} actions={actions} onOpen={open} />}
+            {view === 'week' && !desktop && (
+              <>
+                <WeekStrip
+                  dates={weekRange(selected)}
+                  selected={selected}
+                  today={today}
+                  byDate={data.byDate}
+                  daySummaries={data.daySummaries}
+                  onSelect={setSelected}
+                />
+                <div className="mt-4">{panel}</div>
+              </>
+            )}
             {view === 'day' && <TimeGrid dates={[selected]} today={today} byDate={data.byDate} onOpen={open} />}
           </>
         )}

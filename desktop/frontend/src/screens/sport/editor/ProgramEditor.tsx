@@ -6,7 +6,7 @@ import { WEEKDAYS_SHORT } from '../../../lib/dates'
 import { useDirtyGuard } from '../../../nav/dirtyGuard'
 import { wellness } from '../../../wellness'
 import type { Program, RecordRow } from '../../../wellness'
-import { Button, Chip, Dialog, Field, List, Notice, Page, Segmented, Select, SwitchRow, TextInput, toast } from '../../../ui'
+import { Button, Chip, Dialog, Disclosure, Field, List, Notice, Page, Segmented, Select, SwitchRow, TextInput, toast } from '../../../ui'
 import { AddGroupSheet } from './AddGroupSheet'
 import { ProgramDayBlock } from './ProgramDayBlock'
 import { ProgramGroupSheet } from './ProgramGroupSheet'
@@ -46,6 +46,8 @@ export default function ProgramEditor({ record, onClose, onSaved }: ProgramEdito
   const weekdays = draft.schedule.weekdays ?? []
   const typeList = types.data ?? []
   const subtypes = typeList.find((t) => t.key === draft.type)?.subtypes ?? []
+  const typeTitle = typeList.find((t) => t.key === draft.type)?.title
+  const paramsTitle = `Тип нагрузки${typeTitle ? `: ${[typeTitle, draft.subtype].filter(Boolean).join(', ')}` : ''}`
   const knownGroups = known.data ?? []
   const openDay = draft.days.find((d) => d.uid === groupOf?.day)
   const openGroup = openDay?.groups.find((g) => g.uid === groupOf?.group)
@@ -101,7 +103,7 @@ export default function ProgramEditor({ record, onClose, onSaved }: ProgramEdito
         </>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-3">
         {known.error && !known.data && (
           <Notice testid="form-error" actionLabel="Повторить" onAction={() => void known.refetch()}>
             Не удалось загрузить список упражнений: {known.error}
@@ -111,31 +113,33 @@ export default function ProgramEditor({ record, onClose, onSaved }: ProgramEdito
           {(id) => <TextInput id={id} value={draft.title} data-testid="program-title" onChange={(event) => change({ title: event.target.value })} />}
         </Field>
         {typeList.length > 0 && (
-          <Field label="Тип нагрузки">
-            {(id) => (
-              <Select id={id} value={draft.type} onChange={(event) => change({ type: event.target.value, subtype: '' })}>
-                {typeList.map((t) => (
-                  <option key={t.key} value={t.key}>
-                    {t.title}
-                  </option>
-                ))}
-              </Select>
+          <Disclosure title={paramsTitle} testid="program-params">
+            <Field label="Тип нагрузки">
+              {(id) => (
+                <Select id={id} value={draft.type} onChange={(event) => change({ type: event.target.value, subtype: '' })}>
+                  {typeList.map((t) => (
+                    <option key={t.key} value={t.key}>
+                      {t.title}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            {subtypes.length > 0 && (
+              <Field label="Подтип">
+                {(id) => (
+                  <Select id={id} value={draft.subtype} onChange={(event) => change({ subtype: event.target.value })}>
+                    <option value="">Не выбран</option>
+                    {subtypes.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
             )}
-          </Field>
-        )}
-        {subtypes.length > 0 && (
-          <Field label="Подтип">
-            {(id) => (
-              <Select id={id} value={draft.subtype} onChange={(event) => change({ subtype: event.target.value })}>
-                <option value="">Не выбран</option>
-                {subtypes.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
+          </Disclosure>
         )}
         <div>
           <p className="mb-1 text-secondary font-medium text-ink">Как идут дни</p>
@@ -147,7 +151,7 @@ export default function ProgramEditor({ record, onClose, onSaved }: ProgramEdito
           />
           {!byWeekday && (
             <div className="mt-2">
-              <p className="text-secondary text-muted">{weekdays.length === 0 ? 'Дни тренировок: каждый день' : 'Дни тренировок'}</p>
+              <p className="text-secondary text-muted">{weekdays.length === 0 ? 'Тренировки в любой день недели. Выберите дни, чтобы ограничить.' : 'Тренировки только в выбранные дни'}</p>
               <div className="flex flex-wrap gap-1">
                 {WEEKDAYS_SHORT.map((w, i) => (
                   <Chip key={w} on={weekdays.includes(i + 1)} onClick={() => toggleWeekday(i + 1)}>

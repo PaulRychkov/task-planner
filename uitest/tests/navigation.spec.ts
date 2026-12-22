@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { completeVia, day, isPhone, occurrenceOf, openSection, pressBack, seedTask, seedTopic } from './helpers'
+import { chooseDay, completeVia, day, isPhone, occurrenceOf, openSection, pressBack, seedTask, seedTopic } from './helpers'
 
 test.beforeEach(async ({ request }) => {
   expect((await request.post('/__test/reset')).ok()).toBeTruthy()
@@ -69,7 +69,7 @@ test('the address hash selects the screen and the plan tab', async ({ page }) =>
 
 test('coming back to the app refreshes data without closing what is being edited', async ({ page, request }) => {
   await page.goto('/')
-  await page.getByTestId(isPhone(page) ? 'task-add-fab' : 'task-add').click()
+  await page.getByTestId('task-add').click()
   await page.getByTestId('task-title').fill('Задача, которую нельзя потерять')
   await seedTask(request, { title: 'Появилась на сервере' })
   await page.evaluate(() => {
@@ -98,6 +98,6 @@ test('the planned day opens in the calendar when a date is chosen', async ({ pag
   await page.goto('/')
   await openSection(page, 'plan')
   await page.getByTestId('plan-tab-calendar').click()
-  await page.getByTestId(`cell-${day(2)}`).click()
+  await chooseDay(page, 2)
   await expect(page.getByTestId('day-panel')).toContainText('Встреча по проекту')
 })

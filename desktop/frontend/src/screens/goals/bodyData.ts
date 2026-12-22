@@ -39,6 +39,16 @@ export function weeklyChange(points: BodyPoint[] | undefined): number | null {
   return ((last.value - base.value) / ago(base)) * WEEK_DAYS
 }
 
+export function directionOf(change: number | null): 'up' | 'down' | 'flat' | null {
+  if (change === null) return null
+  if (Math.abs(change) < STEADY) return 'flat'
+  return change > 0 ? 'up' : 'down'
+}
+
+export function hasBodyData(body: BodySummary): boolean {
+  return body.weight !== null || SERIES.some((s) => (body.history[s.key]?.length ?? 0) > 0)
+}
+
 export function changeText(change: number | null, unit: string): string | undefined {
   if (change === null) return undefined
   if (Math.abs(change) < STEADY) return 'за неделю без изменений'

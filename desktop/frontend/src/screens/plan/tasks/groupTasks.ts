@@ -1,7 +1,7 @@
-import { byDayOrder, carriesOver, isOpen } from '../../../lib/occurrences'
+import { byDayOrder, carriesOver, isOpen, isRoutineTask, taskIsGoal, taskIsTimed } from '../../../lib/occurrences'
 import type { Occurrence, Task } from '../../../types'
 
-export type GroupKey = 'overdue' | 'today' | 'soon' | 'later' | 'done' | 'off'
+export type GroupKey = 'overdue' | 'today' | 'soon' | 'goals' | 'schedule' | 'later' | 'done' | 'off'
 
 export interface TaskItem {
   task: Task
@@ -18,12 +18,14 @@ const TITLES: Record<GroupKey, string> = {
   overdue: 'Просрочено',
   today: 'Сегодня',
   soon: 'Скоро',
+  goals: 'Цели по времени',
+  schedule: 'Распорядок',
   later: 'Позже',
   done: 'Завершены',
   off: 'Выключены',
 }
 
-const ORDER: GroupKey[] = ['overdue', 'today', 'soon', 'later', 'done', 'off']
+const ORDER: GroupKey[] = ['overdue', 'today', 'soon', 'goals', 'schedule', 'later', 'done', 'off']
 
 export interface TaskFilter {
   query: string
@@ -33,6 +35,10 @@ export interface TaskFilter {
 function groupOf(task: Task, occurrence: Occurrence | undefined, today: string): GroupKey {
   if (!task.is_active) return 'off'
   if (task.progress === 'completed' || task.progress === 'cancelled') return 'done'
+  if (isRoutineTask(task)) {
+    if (taskIsGoal(task)) return 'goals'
+    if (taskIsTimed(task)) return 'schedule'
+  }
   if (!occurrence) return 'later'
   if (occurrence.date < today) return 'overdue'
   return occurrence.date === today ? 'today' : 'soon'
@@ -60,6 +66,10 @@ function compare(a: TaskItem, b: TaskItem): number {
   return a.task.title.localeCompare(b.task.title, 'ru')
 }
 
+function byClock(a: TaskItem, b: TaskItem): number {
+  return (a.task.start_time_minutes ?? 0) - (b.task.start_time_minutes ?? 0) || a.task.title.localeCompare(b.task.title, 'ru')
+}
+
 export function groupTasks(tasks: Task[], occurrences: Occurrence[], today: string, filter: TaskFilter): TaskGroup[] {
   const earliest = earliestOpen(occurrences, today)
   const buckets = new Map<GroupKey, TaskItem[]>(ORDER.map((key) => [key, []]))
@@ -68,5 +78,7 @@ export function groupTasks(tasks: Task[], occurrences: Occurrence[], today: stri
     const occurrence = earliest.get(task.id)
     buckets.get(groupOf(task, occurrence, today))!.push({ task, occurrence })
   }
-  return ORDER.map((key) => ({ key, title: TITLES[key], items: buckets.get(key)!.sort(compare) })).filter((group) => group.items.length > 0)
+  return ORDER.map((key) => ({ key, title: TITLES[key], items: buckets.get(key)!.sort(key === 'schedule' ? byClock : compare) })).filter(
+    (group) => group.items.length > 0,
+  )
 }

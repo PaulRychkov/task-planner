@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useDayOverview, useMealsOn } from '../../data/queries'
 import type { FeatureSwitches } from '../../features'
-import { addDays, relativeDay, todayISO } from '../../lib/dates'
+import { addDays, daysBetween, dayMonth, relativeDay, todayISO } from '../../lib/dates'
 import { useToday } from '../../lib/useToday'
 import { Columns } from '../../shell/Columns'
 import { Screen } from '../../shell/Screen'
@@ -28,11 +28,15 @@ interface Editing {
 const noop = (): void => undefined
 
 function DayPicker({ date, today, onChange }: { date: string; today: string; onChange: (date: string) => void }) {
+  const near = Math.abs(daysBetween(today, date)) <= 1
   return (
-    <div className="mb-4 flex items-center justify-between md:justify-start md:gap-2">
+    <div className="mb-3 flex items-center justify-between md:mb-4 md:justify-start md:gap-2">
       <IconButton icon={ChevronLeft} label="Предыдущий день" onClick={() => onChange(addDays(date, -1))} data-testid="day-prev" />
-      <span data-testid="day-label" className="min-w-0 truncate text-body font-medium">
-        {relativeDay(date, today)}
+      <span className="flex min-w-0 flex-col items-center md:flex-row md:gap-2">
+        <span data-testid="day-label" className="min-w-0 truncate text-body font-medium">
+          {relativeDay(date, today)}
+        </span>
+        {near && <span className="text-caption text-muted md:text-secondary">{dayMonth(date)}</span>}
       </span>
       <IconButton icon={ChevronRight} label="Следующий день" disabled={date >= today} onClick={() => onChange(addDays(date, 1))} data-testid="day-next" />
     </div>
@@ -61,9 +65,12 @@ export default function NutritionScreen({ features }: { features: FeatureSwitche
       title="Питание"
       width="wide"
       actions={
-        <Button variant="primary" icon={Plus} className="hidden md:inline-flex" onClick={add} data-testid="meal-add">
-          Добавить еду
-        </Button>
+        <>
+          <IconButton icon={Plus} label="Добавить еду" tone="tonal" className="md:hidden" onClick={add} data-testid="meal-add-phone" />
+          <Button variant="primary" icon={Plus} className="hidden md:inline-flex" onClick={add} data-testid="meal-add">
+            Добавить еду
+          </Button>
+        </>
       }
     >
       <Columns
@@ -78,7 +85,7 @@ export default function NutritionScreen({ features }: { features: FeatureSwitche
       >
         <DayPicker date={date} today={today} onChange={setDate} />
         <Await resource={meals} rows={5}>
-          {(list) => <DayBlock meals={list} overview={overview.data} onAdd={add} onOpen={setMeal} />}
+          {(list) => <DayBlock meals={list} overview={overview.data} onOpen={setMeal} />}
         </Await>
       </Columns>
       {page === 'diet' && <DietPage today={today} micro={micro} onOpenDay={openDay} onClose={() => setPage(null)} />}

@@ -1,9 +1,17 @@
 import { expect, test, type Page } from '@playwright/test'
-import { LONG_TITLES, day, isPhone, noSideScroll, occurrenceOf, openPlan, seedTask, seedTopic, shot } from './helpers'
+import { LONG_TITLES, day, freezeClock, isPhone, noSideScroll, occurrenceOf, openPlan, seedTask, seedTopic, shot } from './helpers'
 
-test.beforeEach(async ({ request }) => {
+test.beforeEach(async ({ request, page }) => {
   expect((await request.post('/__test/reset')).ok()).toBeTruthy()
+  await freezeClock(page, '06:00')
 })
+
+async function cellOf(page: Page, shift: number) {
+  await expect(page.getByTestId('day-panel')).toBeVisible()
+  const cell = page.getByTestId(`cell-${day(shift)}`)
+  if ((await cell.count()) === 0) await page.getByTestId('calendar-next').click()
+  return cell
+}
 
 const row = (page: Page, title: string) => page.getByTestId('day-panel').getByTestId('occurrence-row').filter({ hasText: title })
 
@@ -19,7 +27,7 @@ test('a busy day is one dot in the grid and the whole list under it', async ({ p
   const cell = page.getByTestId(`cell-${day()}`)
   await expect(cell).toHaveAttribute('data-state', 'open')
   await expect(page.getByTestId('day-panel').getByTestId('occurrence-row')).toHaveCount(6)
-  await expect(page.getByTestId(`cell-${day(1)}`)).toHaveAttribute('data-state', 'none')
+  await expect(await cellOf(page, 1)).toHaveAttribute('data-state', 'none')
   await noSideScroll(page)
   await shot(page, 'plan-month')
 })
@@ -30,7 +38,7 @@ test('a day is chosen with a tap and its tasks are completed, skipped or postpon
   await seedTask(request, { title: 'Отправить документы', shift: 1 })
   await page.goto('/')
   await openPlan(page, 'calendar')
-  await page.getByTestId(`cell-${day(1)}`).click()
+  await (await cellOf(page, 1)).click()
   await expect(page.getByTestId('day-panel').getByTestId('occurrence-row')).toHaveCount(3)
 
   await row(page, 'Сделать зарядку').getByTestId('occurrence-done').click()
@@ -45,31 +53,39 @@ test('a day is chosen with a tap and its tasks are completed, skipped or postpon
   await openRow(page, 'Отправить документы')
   await page.getByTestId('sheet-postpone').click()
   await expect(row(page, 'Отправить документы')).toHaveCount(0)
-  await page.getByTestId(`cell-${day(2)}`).click()
+  await (await cellOf(page, 2)).click()
   await expect(row(page, 'Отправить документы')).toBeVisible()
 })
 
-test('the month is switched and the view menu offers the week as a list on the phone', async ({ page, request }) => {
+test('on the phone the week is a strip of days, the month opens from the title and the header stays in one row', async ({ page, request }) => {
   test.skip(!isPhone(page), 'phone only')
   await seedTask(request, { title: 'Дело на неделе' })
   await page.goto('/')
   await openPlan(page, 'calendar')
-  const title = await page.getByTestId('calendar-title').innerText()
-  await page.getByTestId('calendar-next').click()
-  await expect(page.getByTestId('calendar-title')).not.toHaveText(title)
-  await page.getByTestId('calendar-today').click()
-  await expect(page.getByTestId('calendar-title')).toHaveText(title)
-  await page.getByTestId('calendar-view').click()
-  await page.getByTestId('view-week').click()
-  await expect(page.getByTestId('agenda')).toContainText('Дело на неделе')
+  const view = page.getByTestId('calendar-view')
+  await expect(page.getByTestId('week-strip')).toBeVisible()
+  await expect(view).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByTestId('calendar-title')).toHaveText(/^(\d{1,2}–\d{1,2} [а-я]+|\d{1,2} [а-я]+ – \d{1,2} [а-я]+)$/)
+  await expect(row(page, 'Дело на неделе')).toBeVisible()
+  const week = await page.getByTestId('calendar-title').innerText()
+  await page.getByTestId('calendar-next').click()
+  await expect(page.getByTestId('calendar-title')).not.toHaveText(week)
+  await page.getByTestId('calendar-today').click()
+  await expect(page.getByTestId('calendar-title')).toHaveText(week)
   const header = await page.getByTestId('calendar-title').boundingBox()
-  const menu = await page.getByTestId('calendar-view').boundingBox()
-  expect(Math.abs((header?.y ?? 0) + (header?.height ?? 0) / 2 - ((menu?.y ?? 0) + (menu?.height ?? 0) / 2))).toBeLessThan(8)
-  const titleBox = await page.getByTestId('agenda').getByTestId('occurrence-row').first().getByText('Дело на неделе').boundingBox()
-  const listBox = await page.getByTestId('agenda').getByTestId('occurrence-row').first().boundingBox()
-  expect((titleBox?.x ?? 0) - (listBox?.x ?? 0)).toBeLessThan(24)
+  for (const id of ['calendar-view', 'calendar-prev', 'calendar-next']) {
+    const box = await page.getByTestId(id).boundingBox()
+    expect(Math.abs(box!.y + box!.height / 2 - (header!.y + header!.height / 2))).toBeLessThan(8)
+  }
   await shot(page, 'plan-week')
+  await view.click()
+  await expect(view).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByTestId('week-strip')).toHaveCount(0)
+  await expect(page.getByTestId(`cell-${day()}`)).toBeVisible()
+  await expect(row(page, 'Дело на неделе')).toBeVisible()
+  await shot(page, 'plan-month-phone')
+  await view.click()
+  await expect(page.getByTestId('week-strip')).toBeVisible()
 })
 
 test('the week shows real time blocks, overlapping events side by side and a line for now', async ({ page, request }) => {
@@ -176,25 +192,28 @@ test('an event shorter than two lines of text shows one line and is never cut in
   expect(clamp).toBe('1')
 })
 
-test('routines are one folded line in a day and never mark the month, one-off tasks are listed and marked', async ({ page, request }) => {
+test('routines never mark the month, one-off tasks do, and a day panel sorts routines into goals and schedule', async ({ page, request }) => {
   for (const [i, title] of ['Сборы в зал', 'Зал', 'Дорога из зала'].entries()) await seedTask(request, { title, kind: 'daily', time: `0${6 + i}:40`, duration: 30 })
   await seedTask(request, { title: 'Английский', kind: 'daily', effort: 60 })
   await seedTask(request, { title: 'Сдать декларацию', shift: 2 })
   await page.goto('/')
   await openPlan(page, 'calendar')
-  await expect(page.getByTestId(`cell-${day(1)}`)).toHaveAttribute('data-state', 'none')
-  await expect(page.getByTestId(`cell-${day(2)}`)).toHaveAttribute('data-state', 'open')
-  await page.getByTestId(`cell-${day(2)}`).click()
+  await expect(await cellOf(page, 1)).toHaveAttribute('data-state', 'none')
+  await expect(page.getByTestId(`cell-${day()}`)).toHaveAttribute('data-state', 'none')
+  const busy = await cellOf(page, 2)
+  await expect(busy).toHaveAttribute('data-state', 'open')
+  await busy.click()
   const panel = page.getByTestId('day-panel')
-  await expect(panel.getByTestId('occurrence-row')).toHaveCount(1)
-  await expect(panel.getByTestId('occurrence-row')).toContainText('Сдать декларацию')
-  const group = panel.getByTestId('routine-group')
-  await expect(group).toContainText('Повторяющиеся: 4 дела')
-  await expect(group).toContainText('Сборы в зал, Зал, Дорога из зала, Английский')
-  await group.locator('button').first().click()
-  await expect(panel.getByTestId('occurrence-row')).toHaveCount(5)
+  await expect(panel.getByTestId('day-tasks')).toContainText('Сдать декларацию')
+  await expect(panel.getByTestId('day-tasks').getByTestId('occurrence-row')).toHaveCount(1)
+  await expect(panel.getByTestId('day-goals')).toContainText('Английский')
+  await expect(panel.getByTestId('day-schedule').getByTestId('occurrence-row')).toHaveCount(3)
+  await expect(panel.getByTestId('day-schedule').getByTestId('occurrence-done')).toHaveCount(0)
+  if ((await page.getByTestId('calendar-today').count()) > 0) await page.getByTestId('calendar-today').click()
   await page.getByTestId(`cell-${day()}`).click()
-  await expect(panel.getByTestId('routine-group')).toContainText('Выполнено 0 из 4')
+  await expect(panel.getByTestId('day-tasks')).toHaveCount(0)
+  await expect(panel.getByTestId('day-schedule').getByTestId('occurrence-row')).toHaveCount(3)
+  await expect(panel.getByTestId('goals-note')).toContainText('осталось 1 ч')
   await noSideScroll(page)
   await shot(page, 'plan-routines')
 })

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { List, Button, Empty, Notice, Row, Section, Select } from '../../ui'
+import { Button, Empty, List, Notice, Section, Select } from '../../ui'
 import type { RecordRow, Workout } from '../../wellness'
-import { workoutLine } from './sportData'
+import { WorkoutRow } from './WorkoutRow'
 
 interface WorkoutHistoryProps {
   workouts: RecordRow<Workout>[]
@@ -38,7 +38,7 @@ export function WorkoutHistory({ workouts, onOpen }: WorkoutHistoryProps) {
       ) : (
         <List>
           {list.slice(0, shown).map((w) => (
-            <Row key={w.id} testid="workout-card" title={w.data.title} secondary={workoutLine(w)} onPress={() => onOpen(w)} chevron />
+            <WorkoutRow key={w.id} record={w} showDate onOpen={onOpen} />
           ))}
         </List>
       )}

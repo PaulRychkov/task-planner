@@ -1,20 +1,23 @@
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { ClipboardList, Dumbbell, Plus } from 'lucide-react'
+import { DateBadge } from '../../components/wellness/blocks'
 import { usePrograms, useSportSummary, useWorkouts } from '../../data/queries'
 import type { FeatureSwitches } from '../../features'
-import { fromISO, weekdayOf } from '../../lib/dates'
 import { useToday } from '../../lib/useToday'
 import { Columns } from '../../shell/Columns'
 import { Screen } from '../../shell/Screen'
-import { Await, Button, List, Progress, Row, Section } from '../../ui'
-import type { PlannedWorkout, Program, RecordRow, SportSummary, Workout } from '../../wellness'
+import { Await, Button, List, Row, Section } from '../../ui'
+import { setsText } from '../../wellness'
+import type { PlannedWorkout, Program, RecordRow, Workout } from '../../wellness'
 import { ExercisesPage } from './ExercisesPage'
 import { ProgramsPage } from './ProgramsPage'
 import { TodayBlock } from './TodayBlock'
+import { WeekVolume } from './WeekVolume'
 import { WorkoutHistory } from './WorkoutHistory'
+import { DayTitle } from './WorkoutRow'
 import ProgramEditor from './editor/ProgramEditor'
 import WorkoutEditor from './editor/WorkoutEditor'
-import { groupsLine, planFor, volumeRows, volumeValue } from './sportData'
+import { dayName, groupsLine, planFor, plannedSets, volumeRows } from './sportData'
 
 interface Editing {
   date: string
@@ -25,16 +28,69 @@ interface Editing {
 type SubPage = 'program' | 'weights'
 
 const UPCOMING_SHOWN = 7
+const UPCOMING_FIRST = 3
 const noop = (): void => undefined
 
-function WeekFooter({ summary }: { summary: SportSummary }) {
-  const sets = summary.week.reduce((n, g) => n + g.sets, 0)
-  const parts = [`Тренировок за 7 дней: ${summary.workouts}`, `подходов: ${sets}`]
-  if (summary.streak > 1) parts.push(`серия: ${summary.streak}`)
+function UpcomingDays({ days }: { days: PlannedWorkout[] }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? days : days.slice(0, UPCOMING_FIRST)
   return (
-    <p data-testid="week-summary" className="pt-2 text-secondary text-muted">
-      {parts.join(' · ')}
-    </p>
+    <Section title="Дальше по программе" testid="sport-upcoming">
+      <List>
+        {shown.map((p) => {
+          const name = dayName(p.title, p.groups)
+          const blurb = name.text || (name.label.toLowerCase() === name.names.toLowerCase() ? groupsLine(p.groups) : name.names)
+          return (
+            <Row
+              key={p.date}
+              testid="upcoming-day"
+              leading={<DateBadge date={p.date} />}
+              title={<DayTitle label={name.label} sets={setsText(plannedSets(p))} />}
+              secondary={blurb}
+              wrap
+            />
+          )
+        })}
+      </List>
+      {days.length > UPCOMING_FIRST && (
+        <Button variant="text" block className="mt-1" onClick={() => setAll(!all)} data-testid="upcoming-more">
+          {all ? 'Свернуть' : `Показать всю неделю (${days.length})`}
+        </Button>
+      )}
+    </Section>
+  )
+}
+
+function SportLinks({
+  program,
+  weights,
+  programTitle,
+  onProgram,
+  onWeights,
+}: {
+  program: boolean
+  weights: boolean
+  programTitle?: string
+  onProgram: () => void
+  onWeights: () => void
+}) {
+  if (!program && !weights) return null
+  return (
+    <Section testid="sport-links">
+      <List>
+        {program && (
+          <Row
+            testid="open-program"
+            leading={<ClipboardList size={20} aria-hidden />}
+            title="Программа"
+            secondary={programTitle}
+            onPress={onProgram}
+            chevron
+          />
+        )}
+        {weights && <Row testid="open-weights" leading={<Dumbbell size={20} aria-hidden />} title="Рабочие веса" onPress={onWeights} chevron />}
+      </List>
+    </Section>
   )
 }
 
@@ -71,75 +127,23 @@ export default function SportScreen({ features }: { features: FeatureSwitches })
           return (
             <Columns
               side={
-                <>
-                  {features.on('sport.history') && (
-                    <Await resource={workouts} rows={4}>
-                      {(list) => <WorkoutHistory workouts={list} onOpen={edit} />}
-                    </Await>
-                  )}
-                  <Section testid="sport-links">
-                    <List>
-                      {features.on('sport.program') && (
-                        <Row
-                          testid="open-program"
-                          title="Программа"
-                          value={data.program?.data.title}
-                          onPress={() => setSubPage('program')}
-                          chevron
-                        />
-                      )}
-                      {weights && <Row testid="open-weights" title="Рабочие веса" onPress={() => setSubPage('weights')} chevron />}
-                    </List>
-                  </Section>
-                </>
+                features.on('sport.history') && (
+                  <Await resource={workouts} rows={4}>
+                    {(list) => <WorkoutHistory workouts={list} onOpen={edit} />}
+                  </Await>
+                )
               }
             >
               <TodayBlock today={today} next={data.next} doneToday={doneToday} onRecord={() => record(data.next)} onOpen={edit} />
-              {upcoming.length > 0 && (
-                <Section title="Дальше по программе" testid="sport-upcoming">
-                  <List>
-                    {upcoming.map((p) => (
-                      <Row
-                        key={p.date}
-                        testid="upcoming-day"
-                        leading={
-                          <span className="w-14 text-left text-secondary tabular-nums text-ink2">
-                            {weekdayOf(p.date)}, {fromISO(p.date).getDate()}
-                          </span>
-                        }
-                        title={p.title}
-                        secondary={groupsLine(p.groups)}
-                      />
-                    ))}
-                  </List>
-                </Section>
-              )}
-              {features.on('sport.volume') && rows.length > 0 && (
-                <Section title="Подходы за неделю" testid="sport-volume">
-                  <List>
-                    {rows.map((r) => (
-                      <Row
-                        key={r.group}
-                        testid="volume-row"
-                        title={
-                          <span className="flex items-baseline justify-between gap-3">
-                            <span className="min-w-0 break-words">{r.group}</span>
-                            <span className="shrink-0 tabular-nums text-muted">{volumeValue(r)}</span>
-                          </span>
-                        }
-                        secondary={
-                          r.planned > 0 ? (
-                            <span className="mt-2 block">
-                              <Progress value={r.sets} target={r.planned} thin tone={r.sets >= r.planned ? 'ok' : 'plain'} label={r.group} />
-                            </span>
-                          ) : undefined
-                        }
-                      />
-                    ))}
-                  </List>
-                  <WeekFooter summary={data} />
-                </Section>
-              )}
+              <SportLinks
+                program={features.on('sport.program')}
+                weights={weights}
+                programTitle={data.program?.data.title}
+                onProgram={() => setSubPage('program')}
+                onWeights={() => setSubPage('weights')}
+              />
+              {upcoming.length > 0 && <UpcomingDays days={upcoming} />}
+              {features.on('sport.volume') && rows.length > 0 && <WeekVolume summary={data} />}
             </Columns>
           )
         }}

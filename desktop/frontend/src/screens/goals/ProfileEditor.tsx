@@ -4,6 +4,7 @@ import { useDirtyGuard } from '../../nav/dirtyGuard'
 import { wellness } from '../../wellness'
 import type { Profile } from '../../wellness'
 import { Button, Field, Segmented, Select, Sheet, TextInput, toast } from '../../ui'
+import { UnitInput } from './UnitInput'
 import { ACTIVITY } from './bodyData'
 import { parseFigure } from './goalData'
 
@@ -57,21 +58,24 @@ export function ProfileEditor({ profile, onClose }: ProfileEditorProps) {
       }
     >
       <div className="space-y-4 px-4 pb-4 pt-3 md:px-6">
-        <Segmented
-          label="Пол"
-          value={form.sex}
-          options={[
-            { value: 'male', label: 'Мужчина', testid: 'sex-male' },
-            { value: 'female', label: 'Женщина', testid: 'sex-female' },
-          ]}
-          onChange={(sex) => change({ sex })}
-        />
+        <div>
+          <p className="mb-1 text-secondary font-medium text-ink">Пол</p>
+          <Segmented
+            label="Пол"
+            value={form.sex}
+            options={[
+              { value: 'male', label: 'Мужчина', testid: 'sex-male' },
+              { value: 'female', label: 'Женщина', testid: 'sex-female' },
+            ]}
+            onChange={(sex) => change({ sex })}
+          />
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Дата рождения">
             {(id) => <TextInput id={id} type="date" value={form.born} data-testid="profile-born" onChange={(event) => change({ born: event.target.value })} />}
           </Field>
-          <Field label="Рост, см">
-            {(id) => <TextInput id={id} inputMode="decimal" value={form.height} data-testid="profile-height" onChange={(event) => change({ height: event.target.value })} />}
+          <Field label="Рост">
+            {(id) => <UnitInput id={id} unit="см" value={form.height} data-testid="profile-height" onChange={(event) => change({ height: event.target.value })} />}
           </Field>
         </div>
         <Field label="Активность">
@@ -85,8 +89,8 @@ export function ProfileEditor({ profile, onClose }: ProfileEditorProps) {
             </Select>
           )}
         </Field>
-        <Field label="Вода от креатина, кг" hint="Рост из Mi Fitness подставляется сам, если здесь пусто.">
-          {(id) => <TextInput id={id} inputMode="decimal" value={form.water} data-testid="profile-water" onChange={(event) => change({ water: event.target.value })} />}
+        <Field label="Вода от креатина" hint="Рост из Mi Fitness подставляется сам, если здесь пусто.">
+          {(id) => <UnitInput id={id} unit="кг" value={form.water} data-testid="profile-water" onChange={(event) => change({ water: event.target.value })} />}
         </Field>
       </div>
       {guard.dialog}

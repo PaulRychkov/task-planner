@@ -1,11 +1,12 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { LONG_TITLES, day, isPhone, noSideScroll, oatmeal, openPlan, openSection, program, save, seedTask, seedTopic, shot, type Section } from './helpers'
+import { LONG_TITLES, day, freezeClock, isPhone, noSideScroll, oatmeal, openPlan, openSection, program, save, seedTask, seedTopic, shot, type Section } from './helpers'
 
 const PHONE_WIDTHS = [360, 390, 412]
 const MIN_TARGET = 44
 
-test.beforeEach(async ({ request }) => {
+test.beforeEach(async ({ request, page }) => {
   expect((await request.post('/__test/reset')).ok()).toBeTruthy()
+  await freezeClock(page, '06:00')
   await seedRealistic(request)
 })
 
@@ -87,10 +88,10 @@ for (const width of PHONE_WIDTHS) {
     test.skip(!isPhone(page), 'phone only')
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/')
-    await page.getByTestId('task-add-fab').click()
+    await page.getByTestId('task-add').click()
     await page.getByTestId('task-title').fill(LONG_TITLES[0])
     await page.getByTestId('task-kind').selectOption('days_of_week')
-    await page.getByTestId('mode-timed').click()
+    await page.getByTestId('type-event').click()
     await page.getByTestId('task-more').click()
     await noSideScroll(page)
     expect(await page.evaluate(() => {
@@ -145,7 +146,7 @@ test('phone at 130% text size keeps the main screens and the form inside the wid
   }
   await page.goto('/')
   await page.addStyleTag({ content: ':root{--fs:1.3}' })
-  await page.getByTestId('task-add-fab').click()
+  await page.getByTestId('task-add').click()
   await page.getByTestId('task-title').fill(LONG_TITLES[1])
   await page.getByTestId('task-more').click()
   await expect(page.getByTestId('task-save')).toBeVisible()

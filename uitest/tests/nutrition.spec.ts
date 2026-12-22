@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { day, noSideScroll, oatmeal, openSection, pizza, resetServer, save, shot, startMeal } from './helpers'
+import { day, isPhone, noSideScroll, oatmeal, openSection, pizza, resetServer, save, shot, startMeal } from './helpers'
 
 test.beforeEach(async ({ request }) => {
   await resetServer(request)
@@ -39,6 +39,29 @@ test('the day shows what is left, three thin bars and the meals in order', async
   await expect(cards.nth(1)).toContainText('Пицца')
   await noSideScroll(page)
   await shot(page, 'nutrition-day')
+})
+
+test('on a phone the meals start on the first screen and the day is one card with three columns', async ({ page, request }) => {
+  test.skip(!isPhone(page), 'phone only')
+  await seedDays(request, [0])
+  await openNutrition(page)
+  const hero = page.getByTestId('day-hero')
+  await expect(hero.getByTestId('macros').locator('[data-testid^=macro-]')).toHaveCount(3)
+  const first = await page.getByTestId('meal-card').first().boundingBox()
+  const height = page.viewportSize()?.height ?? 0
+  expect(first!.y + first!.height).toBeLessThan(height)
+  await expect(page.getByTestId('meal-add-phone')).toBeVisible()
+  await expect(page.getByTestId('meal-add')).toBeHidden()
+})
+
+test('every link to a nutrition page exists exactly once and is big enough to tap on a phone', async ({ page, request }) => {
+  await seedDays(request, [0])
+  await openNutrition(page)
+  for (const id of ['open-diet', 'open-composition', 'open-dishes', 'open-history', 'open-food']) {
+    const link = page.getByTestId(id)
+    await expect(link).toHaveCount(1)
+    if (isPhone(page)) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  }
 })
 
 test('an empty day says so and the days can be switched without going to the future', async ({ page }) => {
@@ -105,6 +128,20 @@ test('a product is found by its name and brings its nutrients', async ({ page })
   await noSideScroll(page)
 })
 
+test('the editor starts with the products and shows the numbers rounded', async ({ page }) => {
+  await openNutrition(page)
+  await startMeal(page)
+  const editor = page.getByTestId('meal-editor')
+  await editor.getByTestId('food-search').fill('куриную грудку')
+  await editor.getByTestId('food-hit').first().click()
+  const item = editor.getByTestId('meal-item')
+  await expect(item.getByLabel('ккал')).toHaveValue(/^\d+$/)
+  await expect(item.getByTestId('item-macros')).toContainText('Б ')
+  const products = await editor.getByTestId('meal-items').boundingBox()
+  const title = await editor.getByTestId('meal-title').boundingBox()
+  expect(products!.y).toBeLessThan(title!.y)
+})
+
 test('a name nobody knows is reported instead of silence', async ({ page }) => {
   await openNutrition(page)
   await startMeal(page)
@@ -121,6 +158,7 @@ test('the meal page shows weighed portions and the total and does not ask about 
   await expect(panel.getByTestId('meal-item-row').first()).toContainText('80 г')
   await expect(panel.getByTestId('meal-sum')).toContainText('357 ккал')
   await expect(panel.getByTestId('meal-verdict')).toHaveCount(0)
+  await expect(panel.getByTestId('meal-summary')).toContainText('Углеводы')
   await expect(panel.getByTestId('meal-micro')).toBeVisible()
   await shot(page, 'meal-page')
 })
@@ -224,6 +262,12 @@ test('the diet is judged over days: the conclusion in words first, the numbers b
   await expect(diet.getByTestId('score-note')).toHaveCount(0)
   await expect(diet.getByTestId('diet-conclusion')).toContainText('Польза рациона')
   await expect(diet.getByTestId('findings')).toContainText('оль')
+  const more = diet.getByTestId('findings-more')
+  if ((await more.count()) > 0) {
+    await expect(more).toContainText('Показать все')
+    await more.click()
+    await expect(more).toHaveText('Свернуть')
+  }
   await expect(diet.getByTestId('macros')).toContainText('Белки')
   await expect(diet.getByTestId('nutrient-groups')).toContainText('Магний')
   await expect(diet.getByTestId('calories-day')).toHaveCount(3)
@@ -263,6 +307,8 @@ test('the history groups the meals by day and opens a meal', async ({ page, requ
   const history = page.getByTestId('history-page')
   await expect(history.getByTestId('history-day')).toHaveCount(3)
   await expect(history.getByTestId('history-meal')).toHaveCount(6)
+  await expect(history.getByTestId('history-day').first().getByTestId('history-meal')).toHaveCount(2)
+  await expect(history.getByTestId('history-day').first().getByRole('progressbar')).toHaveCount(1)
   await shot(page, 'food-history')
   await history.getByTestId('history-meal').first().getByRole('button').first().click()
   await expect(page.getByTestId('meal-page')).toBeVisible()

@@ -1,13 +1,16 @@
 import { useState } from 'react'
-import { Dumbbell, Plus, Scale, Utensils } from 'lucide-react'
+import { Plus, Scale, Utensils } from 'lucide-react'
 import { useMealsOn, useWorkoutsOn } from '../../data/queries'
 import type { FeatureSwitches } from '../../features'
 import { clock, num, setsText } from '../../wellness'
 import type { DaySummary, Meal, PlannedWorkout, RecordRow, Workout } from '../../wellness'
-import { Button, List, Row, Section } from '../../ui'
+import { Button, List, Row, Section, cn } from '../../ui'
 import MealEditor from '../../screens/nutrition/editor/MealEditor'
 import { macroLine } from '../../screens/nutrition/nutritionText'
 import WorkoutEditor from '../../screens/sport/editor/WorkoutEditor'
+import { dayName } from '../../screens/sport/sportData'
+import { WorkoutRow } from '../../screens/sport/WorkoutRow'
+import { Pill, PillRow } from './blocks'
 
 interface DayRecordsProps {
   date: string
@@ -20,17 +23,30 @@ type Editing =
   | { kind: 'workout'; record?: RecordRow<Workout>; planned?: PlannedWorkout }
   | { kind: 'meal'; record?: RecordRow<Meal> }
 
-const WORKOUT_STATUS: Record<Workout['status'], string> = {
-  confirmed: 'Записана',
-  measured: 'С браслета, без упражнений',
-  skipped: 'Пропущена',
-}
-
 const plannedSets = (p: PlannedWorkout) => p.groups.reduce((n, g) => n + g.sets, 0)
 
-function workoutLine(w: Workout): string {
-  const sets = w.groups.reduce((n, g) => n + (g.skipped ? 0 : g.sets), 0)
-  return [WORKOUT_STATUS[w.status], sets > 0 ? setsText(sets) : ''].filter(Boolean).join(' · ')
+function PlannedCard({ planned, canWrite, onRecord }: { planned: PlannedWorkout; canWrite: boolean; onRecord: () => void }) {
+  const name = dayName(planned.title, planned.groups)
+  return (
+    <div data-testid="planned-card" className="rounded-2xl border border-hairline bg-surface p-4 md:rounded-xl">
+      <p className="text-secondary text-muted">По программе · {setsText(plannedSets(planned))}</p>
+      <h3 className="mt-0.5 break-words text-section font-semibold">{name.label}</h3>
+      {name.text && <p className="mt-0.5 break-words text-secondary text-ink2">{name.text}</p>}
+      <PillRow className="mt-2">
+        {planned.groups.map((g) => (
+          <Pill key={g.name}>
+            {g.name}
+            <span className="ml-2 font-semibold tabular-nums">{g.sets}</span>
+          </Pill>
+        ))}
+      </PillRow>
+      {canWrite && (
+        <Button variant="tonal" icon={Plus} block className="mt-3" onClick={onRecord} data-testid="planned-done">
+          Записать
+        </Button>
+      )}
+    </div>
+  )
 }
 
 function totalKcal(meals: RecordRow<Meal>[]): number {
@@ -65,35 +81,22 @@ export default function DayRecords({ date, today, day, features }: DayRecordsPro
           {workouts.data.length + planned.length === 0 ? (
             <p className="pb-2 text-body text-muted">Тренировки не было.</p>
           ) : (
-            <List>
-              {workouts.data.map((w) => (
-                <Row
-                  key={w.id}
-                  testid="workout-card"
-                  leading={<Dumbbell size={20} aria-hidden />}
-                  title={w.data.title}
-                  secondary={workoutLine(w.data)}
-                  onPress={() => setEditing({ kind: 'workout', record: w })}
-                  chevron
-                />
-              ))}
-              {planned.map((p) => (
-                <Row
-                  key={p.title}
-                  testid="planned-card"
-                  leading={<Dumbbell size={20} aria-hidden />}
-                  title={`По программе: ${p.title}`}
-                  secondary={setsText(plannedSets(p))}
-                  trailing={
-                    canWrite ? (
-                      <Button variant="text" className="mr-2 shrink-0" onClick={() => setEditing({ kind: 'workout', planned: p })} data-testid="planned-done">
-                        Записать
-                      </Button>
-                    ) : undefined
-                  }
-                />
-              ))}
-            </List>
+            <>
+              {workouts.data.length > 0 && (
+                <List>
+                  {workouts.data.map((w) => (
+                    <WorkoutRow key={w.id} record={w} showDate={false} onOpen={(record) => setEditing({ kind: 'workout', record })} />
+                  ))}
+                </List>
+              )}
+              {planned.length > 0 && (
+                <div className={cn('space-y-3', workouts.data.length > 0 && 'mt-3')}>
+                  {planned.map((p) => (
+                    <PlannedCard key={p.title} planned={p} canWrite={canWrite} onRecord={() => setEditing({ kind: 'workout', planned: p })} />
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </Section>
       )}

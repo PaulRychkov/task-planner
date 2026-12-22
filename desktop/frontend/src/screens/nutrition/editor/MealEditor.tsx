@@ -20,7 +20,7 @@ interface MealEditorProps {
   onSaved: () => void
 }
 
-const QUICK_SHOWN = 4
+const QUICK_SHOWN = 3
 
 export default function MealEditor({ date, record, preset, seed, onClose, onSaved }: MealEditorProps) {
   const [initial] = useState(() => draftOf(record, preset, seed, date))
@@ -67,6 +67,16 @@ export default function MealEditor({ date, record, preset, seed, onClose, onSave
   }
 
   const frequent = (dishes.data ?? []).slice(0, QUICK_SHOWN)
+  const empty = draft.items.length === 0
+  const quickDishes = frequent.length > 0 && (
+    <Section title="Из того, что уже ел" quiet testid="frequent-dishes">
+      <List>
+        {frequent.map((d) => (
+          <Row key={d.title} testid="dish-pick" title={d.title} value={`${num(d.total.kcal)} ккал`} onPress={() => pickDish(d)} />
+        ))}
+      </List>
+    </Section>
+  )
 
   return (
     <Page
@@ -78,7 +88,7 @@ export default function MealEditor({ date, record, preset, seed, onClose, onSave
           <Button
             variant="primary"
             className="flex-1 md:flex-none"
-            disabled={busy || draft.items.length === 0}
+            disabled={busy || empty}
             onClick={() => void save()}
             data-testid="meal-save"
           >
@@ -92,73 +102,64 @@ export default function MealEditor({ date, record, preset, seed, onClose, onSave
         </>
       }
     >
-      <div className="space-y-5">
+      <div className="space-y-6">
         {searchError && <Notice testid="form-error">{searchError}</Notice>}
-        {frequent.length > 0 && (
-          <Section title="Из того, что уже ел" testid="frequent-dishes">
-            <List>
-              {frequent.map((d) => (
-                <Row
-                  key={d.title}
-                  testid="dish-pick"
-                  title={d.title}
-                  value={`${num(d.total.kcal)} ккал`}
-                  onPress={() => pickDish(d)}
-                />
-              ))}
-            </List>
-          </Section>
-        )}
-        <Segmented
-          label="Приём пищи"
-          value={draft.kind}
-          options={MEAL_KINDS.map((k) => ({ value: k.key, label: k.title, testid: `kind-${k.key}` }))}
-          onChange={(kind) => change({ kind })}
-        />
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="День">
-            {(id) => (
-              <TextInput
-                id={id}
-                type="date"
-                value={draft.day}
-                data-testid="meal-day"
-                onChange={(event) => event.target.value && change({ day: event.target.value })}
-              />
+        <Section title="Продукты" testid="meal-items">
+          <div className="space-y-3">
+            <FoodSearch onPick={(food) => addItem(editItem(itemOfFood(food)))} onFail={setSearchError} />
+            {empty && quickDishes}
+            {!empty && (
+              <List>
+                {draft.items.map((item) => (
+                  <ItemFields key={item.uid} item={item} onChange={updateItem} onRemove={() => removeItem(item.uid)} />
+                ))}
+              </List>
             )}
-          </Field>
-          <Field label="Время">
-            {(id) => <TextInput id={id} type="time" value={draft.time} data-testid="meal-time" onChange={(event) => change({ time: event.target.value })} />}
-          </Field>
-        </div>
-        <Field label="Блюдо">
+            <Button variant="tonal" icon={Plus} onClick={() => addItem(blankItem())} data-testid="meal-item-add">
+              Продукт вручную
+            </Button>
+            {!empty && quickDishes}
+            {empty && <p className="text-secondary text-muted">Добавьте хотя бы один продукт, чтобы сохранить.</p>}
+            <p className="text-secondary text-muted">Быстрее всего прислать фото или написать словами в чат бота: он сам разберёт продукты, граммы и состав.</p>
+          </div>
+        </Section>
+        <Section title="Когда">
+          <div className="space-y-3">
+            <Segmented
+              label="Приём пищи"
+              value={draft.kind}
+              options={MEAL_KINDS.map((k) => ({ value: k.key, label: k.title, testid: `kind-${k.key}` }))}
+              onChange={(kind) => change({ kind })}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="День">
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    type="date"
+                    value={draft.day}
+                    data-testid="meal-day"
+                    onChange={(event) => event.target.value && change({ day: event.target.value })}
+                  />
+                )}
+              </Field>
+              <Field label="Время">
+                {(id) => <TextInput id={id} type="time" value={draft.time} data-testid="meal-time" onChange={(event) => change({ time: event.target.value })} />}
+              </Field>
+            </div>
+          </div>
+        </Section>
+        <Field label="Название">
           {(id) => (
             <TextInput
               id={id}
-              placeholder="Название по первым продуктам"
+              placeholder="По первым продуктам, если оставить пустым"
               value={draft.title}
               data-testid="meal-title"
               onChange={(event) => change({ title: event.target.value })}
             />
           )}
         </Field>
-        <Section title="Продукты" testid="meal-items">
-          {draft.items.length > 0 && (
-            <List>
-              {draft.items.map((item) => (
-                <ItemFields key={item.uid} item={item} onChange={updateItem} onRemove={() => removeItem(item.uid)} />
-              ))}
-            </List>
-          )}
-          <div className="space-y-3 pt-3">
-            <FoodSearch onPick={(food) => addItem(editItem(itemOfFood(food)))} onFail={setSearchError} />
-            <Button variant="tonal" icon={Plus} onClick={() => addItem(blankItem())} data-testid="meal-item-add">
-              Продукт вручную
-            </Button>
-            {draft.items.length === 0 && <p className="text-secondary text-muted">Добавьте хотя бы один продукт, чтобы сохранить.</p>}
-            <p className="text-secondary text-muted">Быстрее всего прислать фото или написать словами в чат бота: он сам разберёт продукты, граммы и состав.</p>
-          </div>
-        </Section>
       </div>
       {guard.dialog}
       {deleting && (

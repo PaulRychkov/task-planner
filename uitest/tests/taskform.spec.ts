@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { day, isPhone, noSideScroll, pressBack, seedTask, seedTopic, shot, taskCount } from './helpers'
+import { day, noSideScroll, pressBack, seedTask, seedTopic, shot, taskCount } from './helpers'
 
 test.beforeEach(async ({ request, page }) => {
   expect((await request.post('/__test/reset')).ok()).toBeTruthy()
@@ -7,7 +7,7 @@ test.beforeEach(async ({ request, page }) => {
 })
 
 async function openNew(page: Page) {
-  await page.getByTestId(isPhone(page) ? 'task-add-fab' : 'task-add').click()
+  await page.getByTestId('task-add').click()
   await expect(page.getByTestId('task-editor')).toBeVisible()
 }
 
@@ -20,7 +20,7 @@ test('the essential fields come first and a task is added in a few taps', async 
   await shot(page, 'task-form')
   await page.getByTestId('task-title').fill('Прочитать главу по алгоритмам')
   await page.getByTestId('task-topic').selectOption(topic.id)
-  await page.getByTestId('mode-timed').click()
+  await page.getByTestId('type-event').click()
   await page.getByTestId('task-time').fill('19:30')
   await page.getByTestId('task-save').click()
   const row = page.getByTestId('occurrence-row').filter({ hasText: 'Прочитать главу по алгоритмам' })
@@ -75,18 +75,63 @@ test('a draft survives a reload and can be dropped', async ({ page }) => {
   await expect(page.getByTestId('draft-restored')).toHaveCount(0)
 })
 
-test('what cannot be changed says why', async ({ page }) => {
+test('the fields follow the chosen type and hints say what each type is', async ({ page }) => {
   await openNew(page)
+  await expect(page.getByTestId('type-todo')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('type-hint')).toContainText('Одно действие')
+  await expect(page.getByTestId('task-effort')).toHaveCount(0)
+  await expect(page.getByTestId('task-time')).toHaveCount(0)
+
+  await page.getByTestId('type-goal').click()
+  await expect(page.getByTestId('type-hint')).toContainText('без галочки')
+  await expect(page.getByTestId('task-effort').getByRole('textbox')).toHaveValue('30')
+  await expect(page.getByTestId('task-time')).toHaveCount(0)
+
+  await page.getByTestId('type-event').click()
+  await expect(page.getByTestId('type-hint')).toContainText('точным временем')
+  await expect(page.getByTestId('task-time')).toBeVisible()
+  await expect(page.getByTestId('task-duration').getByRole('textbox')).toHaveValue('60')
+  await expect(page.getByTestId('task-effort')).toHaveCount(0)
   await page.getByTestId('task-more').click()
-  await expect(page.getByTestId('task-effort').getByRole('textbox')).toBeEnabled()
-  await expect(page.getByTestId('task-confirm-start')).toBeDisabled()
-  await expect(page.getByTestId('task-editor')).toContainText('Только для задач в точное время')
-  await page.getByTestId('mode-timed').click()
-  await expect(page.getByTestId('task-effort').getByRole('textbox')).toBeDisabled()
-  await expect(page.getByTestId('task-editor')).toContainText('время берётся из её длительности')
   await expect(page.getByTestId('task-confirm-start')).toBeEnabled()
+  await expect(page.getByTestId('task-measured')).toBeEnabled()
   await noSideScroll(page)
+  await shot(page, 'task-form-event')
+
+  await page.getByTestId('type-todo').click()
+  await expect(page.getByTestId('task-confirm-start')).toHaveCount(0)
+  await expect(page.getByTestId('task-measured')).toHaveCount(0)
+  await expect(page.getByTestId('task-pomodoro')).toBeVisible()
   await shot(page, 'task-form-more')
+})
+
+test('a goal keeps its minutes without a time and an event keeps its time without minutes of effort', async ({ page, request }) => {
+  await openNew(page)
+  await page.getByTestId('task-title').fill('Английский')
+  await page.getByTestId('type-goal').click()
+  await page.getByRole('button', { name: 'Сколько минут нужно: больше' }).click()
+  await page.getByTestId('task-kind').selectOption('daily')
+  await page.getByTestId('task-save').click()
+  await expect(page.getByTestId('task-editor')).toHaveCount(0)
+  const goal = (await (await request.get('/api/v1/tasks')).json()).find((t: { title: string }) => t.title === 'Английский')
+  expect(goal.effort_minutes).toBe(35)
+  expect(goal.start_time_minutes).toBeNull()
+  expect(goal.estimated_duration_minutes).toBeNull()
+  const today = page.getByTestId('day-goals').getByTestId('occurrence-row').filter({ hasText: 'Английский' })
+  await expect(today.getByTestId('goal-progress')).toContainText('0 из 35 мин')
+  await today.locator('button').first().click()
+  await page.getByTestId('sheet-edit').click()
+  await expect(page.getByTestId('type-goal')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('task-effort').getByRole('textbox')).toHaveValue('35')
+
+  await page.getByTestId('type-event').click()
+  await page.getByTestId('task-time').fill('21:00')
+  await page.getByTestId('task-save').click()
+  await expect(page.getByTestId('task-editor')).toHaveCount(0)
+  const event = (await (await request.get('/api/v1/tasks')).json()).find((t: { title: string }) => t.title === 'Английский')
+  expect(event.effort_minutes).toBeNull()
+  expect(event.start_time_minutes).toBe(21 * 60)
+  expect(event.estimated_duration_minutes).toBe(60)
 })
 
 test('every few days can be typed from an empty field and weekdays are chosen with taps', async ({ page, request }) => {

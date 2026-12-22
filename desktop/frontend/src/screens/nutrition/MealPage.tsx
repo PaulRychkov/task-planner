@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Check, Pencil, Trash2 } from 'lucide-react'
 import { useAction } from '../../data/actions'
 import { useMealsOn, useNutritionCatalog } from '../../data/queries'
 import { num, wellness, clock } from '../../wellness'
 import type { Meal, MealVerdict, NutrientDef, Nutrients, RecordRow } from '../../wellness'
+import { Panel, StatTiles } from '../../components/wellness/blocks'
 import { Button, Dialog, Disclosure, List, Notice, Page, Row, Section, toast } from '../../ui'
-import { MAIN_KEYS, fine, itemAmount, kindTitle, macroShort } from './nutritionText'
+import { Facts } from './Facts'
+import { MAIN_KEYS, fine, gramsText, itemAmount, kindTitle, macroShort } from './nutritionText'
 
 const VERDICTS: { value: MealVerdict; label: string }[] = [
   { value: 'lower', label: 'Меньше' },
@@ -39,25 +41,27 @@ function verdictText(sent: MealVerdict | undefined): string {
   return 'Граммы оценены на глаз. Сравните с тем, что было на тарелке, и бот пересчитает.'
 }
 
-function VerdictRow({ id, sent }: { id: string; sent: MealVerdict | undefined }) {
+function VerdictCard({ id, sent }: { id: string; sent: MealVerdict | undefined }) {
   const { run, busy } = useAction()
   const send = (verdict: MealVerdict) => run(() => wellness.mealVerdict(id, verdict).then(() => true), { fail: 'Не удалось отправить оценку' })
   if (sent === 'right') {
     return (
-      <p data-testid="meal-confirmed" className="mt-2 text-secondary text-muted">
+      <p data-testid="meal-confirmed" className="flex items-center gap-2 rounded-2xl bg-tint px-4 py-3 text-body text-ink">
+        <Check size={20} className="shrink-0 text-accent" aria-hidden />
         Порции подтверждены
       </p>
     )
   }
   return (
-    <Section title="Порции верны?" testid="meal-verdict">
-      <p className="pb-2 text-secondary text-muted">{verdictText(sent)}</p>
-      <div className="flex gap-2">
+    <Panel testid="meal-verdict">
+      <h2 className="text-section font-semibold">Порции верны?</h2>
+      <p className="mt-1 text-secondary text-muted">{verdictText(sent)}</p>
+      <div className="mt-3 grid grid-cols-3 gap-2">
         {VERDICTS.map((v) => (
           <Button
             key={v.value}
             variant={sent === v.value ? 'primary' : 'tonal'}
-            className="flex-1"
+            className="px-2"
             disabled={busy || sent !== undefined}
             aria-pressed={sent === v.value}
             data-testid={`verdict-${v.value}`}
@@ -67,7 +71,7 @@ function VerdictRow({ id, sent }: { id: string; sent: MealVerdict | undefined })
           </Button>
         ))}
       </div>
-    </Section>
+    </Panel>
   )
 }
 
@@ -93,7 +97,6 @@ export function MealPage({ record, micro, onEdit, onClose }: MealPageProps) {
   }
 
   const when = [live.at ? clock(live.at) : '', kindTitle(m.kind)].filter(Boolean).join(' · ')
-  const fibre = m.total.fiber ? ` · клетчатка ${num(m.total.fiber, 1)} г` : ''
 
   return (
     <Page
@@ -111,47 +114,53 @@ export function MealPage({ record, micro, onEdit, onClose }: MealPageProps) {
         </>
       }
     >
-      {meals.error && !meals.data && <Notice testid="load-error">Не удалось обновить приём пищи: {meals.error}</Notice>}
-      {m.photo && <img src={m.photo} alt="" className="mb-4 h-44 w-full rounded-xl object-cover" />}
-      <p className="text-secondary text-muted">{when}</p>
-      <p data-testid="meal-total" className="text-big font-semibold tabular-nums">
-        {num(m.total.kcal)} ккал
-      </p>
-      <p className="text-body text-ink2">
-        {macroShort(m.total)}
-        {fibre}
-      </p>
-      {m.items.some((item) => item.estimated) && <VerdictRow id={live.id} sent={m.verdict?.value} />}
-      <Section title="Состав" count={m.items.length} testid="meal-items">
-        <List>
-          {m.items.map((item, i) => (
-            <Row
-              key={`${item.name}-${i}`}
-              testid="meal-item-row"
-              title={item.name || 'Без названия'}
-              secondary={`${itemAmount(item)} · ${macroShort(item.nutrients, 1)}`}
-              value={`${num(item.nutrients.kcal)} ккал`}
-              wrap
-            />
-          ))}
-          <Row testid="meal-sum" title="Итого" secondary={`${num(m.grams)} г`} value={`${num(m.total.kcal)} ккал`} />
-        </List>
-      </Section>
-      {m.score !== null && (
-        <Section title="Польза">
+      <div className="space-y-4">
+        {meals.error && !meals.data && <Notice testid="load-error">Не удалось обновить приём пищи: {meals.error}</Notice>}
+        {m.photo && <img src={m.photo} alt="" className="h-44 w-full rounded-2xl object-cover" />}
+        <Panel testid="meal-summary">
+          {when && <p className="text-secondary text-muted">{when}</p>}
+          <p data-testid="meal-total" className="text-big font-semibold tabular-nums">
+            {num(m.total.kcal)} ккал
+          </p>
+          <StatTiles
+            className="mt-3"
+            items={[
+              { label: 'Белки', value: gramsText(m.total.protein) },
+              { label: 'Жиры', value: gramsText(m.total.fat) },
+              { label: 'Углеводы', value: gramsText(m.total.carbs) },
+            ]}
+          />
+          {m.total.fiber > 0 && <p className="mt-2 text-secondary text-muted">Клетчатка {gramsText(m.total.fiber)}</p>}
+        </Panel>
+        {m.items.some((item) => item.estimated) && <VerdictCard id={live.id} sent={m.verdict?.value} />}
+        <Section title="Состав" count={m.items.length} testid="meal-items">
           <List>
-            <Row testid="meal-score" title={`Польза ${num(m.score)}`} secondary={SCORE_ABOUT} wrap />
+            {m.items.map((item, i) => (
+              <Row
+                key={`${item.name}-${i}`}
+                testid="meal-item-row"
+                title={item.name || 'Без названия'}
+                secondary={<Facts items={[itemAmount(item), macroShort(item.nutrients, 1)]} />}
+                value={<span className="tabular-nums text-ink2">{num(item.nutrients.kcal)} ккал</span>}
+                wrap
+              />
+            ))}
+            <Row testid="meal-sum" title="Итого" secondary={`${num(m.grams)} г`} value={<span className="tabular-nums text-ink2">{num(m.total.kcal)} ккал</span>} />
           </List>
         </Section>
-      )}
-      {m.note && <p className="mt-4 text-body text-muted">{m.note}</p>}
-      {micro && (
-        <div className="mt-4">
+        {m.score !== null && (
+          <Panel testid="meal-score">
+            <p className="text-section font-semibold">Польза {num(m.score)}</p>
+            <p className="mt-1 text-secondary text-muted">{SCORE_ABOUT}</p>
+          </Panel>
+        )}
+        {m.note && <p className="text-body text-muted">{m.note}</p>}
+        {micro && (
           <Disclosure title="Витамины и минералы" testid="meal-micro">
             {catalog.data ? <MicroRows total={m.total} defs={catalog.data.nutrients} /> : <p className="text-body text-muted">Загружаем справочник.</p>}
           </Disclosure>
-        </div>
-      )}
+        )}
+      </div>
       {deleting && (
         <Dialog
           title="Удалить приём пищи?"

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { WEEKDAYS_SHORT, fromISO, minutesToTime, nowMinutes } from '../../../lib/dates'
 import { placeSpans } from '../../../lib/overlap'
-import { isOpen, isTimed, startOf, titleOf } from '../../../lib/occurrences'
+import { duration } from '../../../lib/format'
+import { goalMinutes, isGoal, isOpen, isTimed, startOf, titleOf } from '../../../lib/occurrences'
 import type { Occurrence } from '../../../types'
 import { cn } from '../../../ui'
 import { useFittingLines } from './useFittingLines'
@@ -65,6 +66,36 @@ function Block({ occurrence, column, columns, first, onOpen }: { occurrence: Occ
   )
 }
 
+function UntimedChips({ items, onOpen }: { items: Occurrence[]; onOpen: (occurrence: Occurrence) => void }) {
+  const goals = items.filter(isGoal)
+  const others = items.filter((o) => !isGoal(o))
+  if (items.length === 0) return null
+  return (
+    <div className="mt-1 space-y-1">
+      {others.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          onClick={() => onOpen(o)}
+          className={cn('block w-full truncate rounded-md px-1.5 py-1 text-left text-caption', isOpen(o) ? 'bg-tint text-ink' : 'bg-fill text-ink2')}
+        >
+          {titleOf(o)}
+        </button>
+      ))}
+      {goals.length > 0 && (
+        <button
+          type="button"
+          data-testid="goals-chip"
+          onClick={() => onOpen(goals[0])}
+          className="block w-full truncate rounded-md bg-fill px-1.5 py-1 text-left text-caption text-ink2"
+        >
+          Цели · {duration(goals.reduce((sum, o) => sum + goalMinutes(o), 0))}
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function TimeGrid({ dates, today, byDate, onOpen }: TimeGridProps) {
   const now = useNow()
   const timedByDate = new Map(dates.map((date) => [date, (byDate.get(date) ?? []).filter(isTimed)]))
@@ -82,18 +113,7 @@ export function TimeGrid({ dates, today, byDate, onOpen }: TimeGridProps) {
           <div key={date} className="min-w-0 border-l border-hairline px-2 py-2">
             <p className="text-caption text-muted">{WEEKDAYS_SHORT[(fromISO(date).getDay() + 6) % 7]}</p>
             <p className={cn('text-section tabular-nums', date === today ? 'font-semibold text-accent' : 'text-ink')}>{fromISO(date).getDate()}</p>
-            <div className="mt-1 space-y-1">
-              {(byDate.get(date) ?? []).filter((o) => !isTimed(o)).map((o) => (
-                <button
-                  key={o.id}
-                  type="button"
-                  onClick={() => onOpen(o)}
-                  className={cn('block w-full truncate rounded-md px-1.5 py-1 text-left text-caption', isOpen(o) ? 'bg-tint text-ink' : 'bg-fill text-ink2')}
-                >
-                  {titleOf(o)}
-                </button>
-              ))}
-            </div>
+            <UntimedChips items={(byDate.get(date) ?? []).filter((o) => !isTimed(o))} onOpen={onOpen} />
           </div>
         ))}
       </div>

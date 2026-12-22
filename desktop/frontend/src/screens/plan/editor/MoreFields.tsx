@@ -1,6 +1,6 @@
 import { PRIORITY_LEVELS, priorityWeightPercent } from '../../../lib/priority'
 import type { ActivityKind } from '../../../types'
-import { Disclosure, Field, List, Select, Stepper, SwitchRow, TextArea } from '../../../ui'
+import { Disclosure, Field, List, Select, SwitchRow, TextArea } from '../../../ui'
 import type { TaskDraft } from './taskDraft'
 
 interface MoreFieldsProps {
@@ -17,26 +17,11 @@ const ACTIVITIES: { value: ActivityKind; label: string }[] = [
 ]
 
 export function MoreFields({ draft, change }: MoreFieldsProps) {
-  const timed = draft.mode === 'timed'
-  const effortHint = timed ? 'У задачи в точное время время берётся из её длительности' : 'Одно число: сколько минут работы нужно, чтобы закрыть задачу'
+  const timed = draft.type === 'event'
   return (
     <Disclosure title="Дополнительно" testid="task-more">
       <Field label="Заметка">
         {(id) => <TextArea id={id} value={draft.description} onChange={(event) => change({ description: event.target.value })} />}
-      </Field>
-      <Field label="Сколько времени займёт" hint={effortHint}>
-        {() => (
-          <Stepper
-            value={timed ? 0 : draft.effort}
-            step={5}
-            max={1440}
-            suffix="мин"
-            label="Сколько минут займёт"
-            testid="task-effort"
-            disabled={timed}
-            onChange={(effort) => change({ effort })}
-          />
-        )}
       </Field>
       <Field label="Приоритет">
         {(id) => (
@@ -62,22 +47,23 @@ export function MoreFields({ draft, change }: MoreFieldsProps) {
       </Field>
       <List>
         <SwitchRow title="Считать помидорами" checked={draft.pomodoro} onChange={(pomodoro) => change({ pomodoro })} testid="task-pomodoro" />
-        <SwitchRow
-          title="Спрашивать, начали ли"
-          secondary={timed ? 'Бот спросит кнопками Да и Нет' : 'Только для задач в точное время'}
-          checked={timed && draft.confirmStart}
-          disabled={!timed}
-          onChange={(confirmStart) => change({ confirmStart })}
-          testid="task-confirm-start"
-        />
-        <SwitchRow
-          title="Время из тренировки на браслете"
-          secondary={timed ? undefined : 'Только для задач в точное время'}
-          checked={timed && draft.measuredBy === 'workout'}
-          disabled={!timed}
-          onChange={(on) => change({ measuredBy: on ? 'workout' : '' })}
-          testid="task-measured"
-        />
+        {timed && (
+          <>
+            <SwitchRow
+              title="Спрашивать, начали ли"
+              secondary="Бот спросит кнопками Да и Нет"
+              checked={draft.confirmStart}
+              onChange={(confirmStart) => change({ confirmStart })}
+              testid="task-confirm-start"
+            />
+            <SwitchRow
+              title="Время из тренировки на браслете"
+              checked={draft.measuredBy === 'workout'}
+              onChange={(on) => change({ measuredBy: on ? 'workout' : '' })}
+              testid="task-measured"
+            />
+          </>
+        )}
         <SwitchRow title="Задача включена" checked={draft.active} onChange={(active) => change({ active })} testid="task-active" />
       </List>
     </Disclosure>

@@ -21,7 +21,9 @@ test('the main number, the chart with values on tap and the topics are shown for
   await page.goto('/')
   await openSection(page, 'stats')
   await expect(page.getByTestId('stats-completed')).toHaveText('4')
-  await expect(page.getByTestId('stats-main')).toContainText('Не сделано 1')
+  await expect(page.getByTestId('stats-main')).toContainText('Не сделано')
+  await expect(page.getByTestId('stats-missed')).toHaveText('1')
+  await expect(page.getByTestId('stats-skipped')).toHaveText('0')
   await page.getByTestId(`bar-${day()}`).click()
   await expect(page.getByTestId('stats-readout')).toContainText('выполнено 1')
   await page.getByTestId(`bar-${day(-1)}`).click()
@@ -36,6 +38,18 @@ test('the main number, the chart with values on tap and the topics are shown for
   await page.getByTestId('period-30').click()
   await expect(page.getByTestId('bar-chart').locator('g[role=button]')).toHaveCount(30)
   await shot(page, 'stats-30')
+})
+
+test('a hint under the chart is a single short line until a bar is chosen', async ({ page }) => {
+  await page.goto('/')
+  await openSection(page, 'stats')
+  const readout = page.getByTestId('stats-readout')
+  await expect(readout).toContainText('Нажмите на любой столбик')
+  expect(await readout.locator('span').evaluate((node) => node.getClientRects().length)).toBe(1)
+  await page.getByTestId(`bar-${day()}`).click()
+  await expect(readout).not.toContainText('Нажмите на любой столбик')
+  await page.getByTestId(`bar-${day()}`).click()
+  await expect(readout).toContainText('Нажмите на любой столбик')
 })
 
 test('today is the last bar of the chart, whatever the time zone offset is', async ({ page }) => {

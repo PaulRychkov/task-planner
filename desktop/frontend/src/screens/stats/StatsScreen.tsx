@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
+import { StatTiles } from '../../components/wellness/blocks'
 import { useOccurrences, useTasks, useTopics } from '../../data/queries'
 import { dateLabel, weekdayFull } from '../../lib/dates'
-import { count, duration, plural } from '../../lib/format'
+import { count, duration } from '../../lib/format'
 import { useToday } from '../../lib/useToday'
 import { Screen } from '../../shell/Screen'
-import { Await, Empty, List, Progress, Row, Section, Segmented } from '../../ui'
+import { Await, Empty, List, Progress, Section, Segmented, cn } from '../../ui'
 import { BarChart, SERIES, dayReadout } from './BarChart'
 import { dayStats, periodDates, sumDays, topicStats } from './statsData'
+import type { TopicStat } from './statsData'
 
 const PERIODS = [
   { value: '7', label: '7\u00a0дней', testid: 'period-7' },
@@ -15,6 +17,33 @@ const PERIODS = [
 ]
 
 const DAYS_WORD: Record<string, string> = { '7': '7 дней', '14': '14 дней', '30': '30 дней' }
+const INDENT = 20
+
+function TopicLine({ stat, peak }: { stat: TopicStat; peak: number }) {
+  const timed = stat.minutes > 0
+  return (
+    <li
+      data-testid="topic-stat"
+      className="relative py-3 pr-4 after:absolute after:bottom-0 after:left-4 after:right-0 after:h-px after:bg-hairline last:after:hidden"
+      style={{ paddingLeft: 16 + stat.depth * INDENT }}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <span className={cn('min-w-0 break-words text-body', stat.depth === 0 ? 'font-medium text-ink' : 'text-ink2')}>{stat.name}</span>
+        <span className="shrink-0 text-body font-semibold tabular-nums text-ink">
+          {timed ? duration(stat.minutes) : count(stat.count, 'задача', 'задачи', 'задач')}
+        </span>
+      </div>
+      {timed && (
+        <>
+          <div className="mt-2">
+            <Progress value={stat.minutes} target={peak} thin label={stat.name} />
+          </div>
+          <p className="mt-1 text-caption text-muted">{count(stat.count, 'задача', 'задачи', 'задач')}</p>
+        </>
+      )}
+    </li>
+  )
+}
 
 export default function StatsScreen({ onBack }: { onBack?: () => void }) {
   const today = useToday()
@@ -27,7 +56,7 @@ export default function StatsScreen({ onBack }: { onBack?: () => void }) {
   const days = useMemo(() => dayStats(occurrences.data ?? [], dates, today), [occurrences.data, dates, today])
   const totals = useMemo(() => sumDays(days), [days])
   const byTopic = useMemo(() => topicStats(occurrences.data ?? [], tasks.data ?? [], topics.data ?? []), [occurrences.data, tasks.data, topics.data])
-  const maxMinutes = Math.max(1, ...byTopic.filter((t) => t.depth === 0).map((t) => t.minutes))
+  const peak = Math.max(1, ...byTopic.filter((t) => t.depth === 0).map((t) => t.minutes))
   const picked = days.find((d) => d.date === selected)
 
   return (
@@ -39,44 +68,47 @@ export default function StatsScreen({ onBack }: { onBack?: () => void }) {
         {() => (
           <>
             <div data-testid="stats-main">
-              <p className="text-big font-semibold tabular-nums" data-testid="stats-completed">
-                {totals.completed}
-              </p>
-              <p className="text-body text-ink2">{plural(totals.completed, 'задача выполнена', 'задачи выполнены', 'задач выполнено')} за {DAYS_WORD[period]}</p>
-              <p className="mt-1 text-secondary text-muted">
-                Пропущено {totals.skipped} · Не сделано {totals.missed}
-              </p>
+              <p className="mb-2 px-1 text-secondary text-muted">За {DAYS_WORD[period]}</p>
+              <StatTiles
+                items={[
+                  { label: 'Выполнено', value: <span data-testid="stats-completed" className="text-accent">{totals.completed}</span> },
+                  { label: 'Пропущено', value: <span data-testid="stats-skipped">{totals.skipped}</span> },
+                  { label: 'Не сделано', value: <span data-testid="stats-missed">{totals.missed}</span> },
+                ]}
+              />
             </div>
             <Section title="По дням" className="mt-6">
-              <div>
+              <div className="rounded-2xl border border-hairline bg-surface p-3 md:rounded-xl md:p-4">
                 <BarChart days={days} selected={selected} onSelect={setSelected} />
                 <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1" aria-label="Обозначения">
                   {SERIES.map((s) => (
                     <li key={s.key} className="flex items-center gap-2 text-secondary text-ink2">
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} aria-hidden />
+                      <span className="h-3 w-3 rounded-[4px] border" style={{ background: s.color, borderColor: s.edge === 'none' ? s.color : s.edge }} aria-hidden />
                       {s.label}
                     </li>
                   ))}
                 </ul>
-                <p className="mt-3 min-h-[40px] text-body" data-testid="stats-readout" aria-live="polite">
-                  {picked ? `${weekdayFull(picked.date)}, ${dateLabel(picked.date)}: ${dayReadout(picked)}` : 'Нажмите на столбик, чтобы увидеть числа за день.'}
+                <p className="mt-3 min-h-[3.5rem] rounded-xl bg-fill px-3 py-2 text-body text-ink" data-testid="stats-readout" aria-live="polite">
+                  {picked ? (
+                    <>
+                      <span className="block font-medium">{`${weekdayFull(picked.date)}, ${dateLabel(picked.date)}:`}</span>
+                      <span className="block text-ink2">{dayReadout(picked)}</span>
+                    </>
+                  ) : (
+                    <span className="text-muted">Нажмите на любой столбик</span>
+                  )}
                 </p>
               </div>
             </Section>
             <Section title="По темам" className="mt-6" testid="stats-topics">
               {byTopic.length === 0 ? (
-                <Empty title="Пока нечего показать">Когда вы выполните задачи с темами, они появятся здесь.</Empty>
+                <div className="rounded-2xl border border-hairline bg-surface md:rounded-xl">
+                  <Empty title="Пока нечего показать">Когда вы выполните задачи с темами, они появятся здесь.</Empty>
+                </div>
               ) : (
                 <List>
                   {byTopic.map((t) => (
-                    <Row
-                      key={t.id}
-                      testid="topic-stat"
-                      leading={t.depth > 0 ? <span aria-hidden style={{ width: t.depth * 20 }} /> : undefined}
-                      title={t.name}
-                      value={t.minutes > 0 ? duration(t.minutes) : count(t.count, 'задача', 'задачи', 'задач')}
-                      secondary={t.minutes > 0 ? <span className="mt-2 block"><Progress value={t.minutes} target={maxMinutes} label={t.name} /></span> : undefined}
-                    />
+                    <TopicLine key={t.id} stat={t} peak={peak} />
                   ))}
                 </List>
               )}

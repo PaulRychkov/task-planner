@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Star } from 'lucide-react'
 import { useAction } from '../../data/actions'
 import { useDishes, useNutritionCatalog } from '../../data/queries'
-import { plural, wellness } from '../../wellness'
+import { num, wellness } from '../../wellness'
 import type { DishView } from '../../wellness'
 import { Await, Empty, Field, List, Page, Row, Select, cn } from '../../ui'
 import { DishSheet } from './DishSheet'
-import { figureOf, macroLine } from './nutritionText'
+import { Facts } from './Facts'
+import { figureOf, macroShort, timesText } from './nutritionText'
 
 const DEFAULT_ORDER = 'frequent'
 
@@ -36,10 +37,8 @@ function StarButton({ dish, busy, onPress }: { dish: DishView; busy: boolean; on
   )
 }
 
-function secondaryOf(dish: DishView, order: string): string {
-  const figure = figureOf(dish, order)
-  const times = dish.times > 0 ? `${dish.times} ${plural(dish.times, 'раз', 'раза', 'раз')}` : ''
-  return [figure, macroLine(dish.total), times].filter(Boolean).join(' · ')
+function secondaryOf(dish: DishView, order: string) {
+  return <Facts items={[figureOf(dish, order), `${num(dish.total.kcal)} ккал`, macroShort(dish.total), timesText(dish.times)]} />
 }
 
 export function DishesPage({ micro, onEat, onClose }: DishesPageProps) {

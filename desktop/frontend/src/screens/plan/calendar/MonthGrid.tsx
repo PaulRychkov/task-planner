@@ -1,9 +1,10 @@
-import { WEEKDAYS_SHORT, dayMonth, fromISO, sameMonth, weekdayFull } from '../../../lib/dates'
-import { count } from '../../../lib/format'
-import { isOpen, isRoutine, timeLabel, titleOf } from '../../../lib/occurrences'
+import { WEEKDAYS_SHORT, fromISO, sameMonth } from '../../../lib/dates'
+import { isOpen, timeLabel, titleOf } from '../../../lib/occurrences'
 import type { Occurrence } from '../../../types'
 import { cn } from '../../../ui'
 import type { DaySummary } from '../../../wellness'
+import { DayMarker } from './DayMarker'
+import { dayLabel, dayMark, notable } from './marks'
 
 interface MonthGridProps {
   grid: string[]
@@ -18,27 +19,16 @@ interface MonthGridProps {
 
 const MAX_LINES = 3
 
-function notable(items: Occurrence[]): Occurrence[] {
-  return items.filter((o) => !isRoutine(o))
-}
-
-function dayState(items: Occurrence[], summary?: DaySummary): 'open' | 'closed' | 'none' {
-  const marked = notable(items)
-  if (marked.some(isOpen) || (summary?.planned.length ?? 0) > 0) return 'open'
-  return marked.length > 0 || (summary?.workouts.length ?? 0) > 0 ? 'closed' : 'none'
-}
-
-function ariaLabel(date: string, items: Occurrence[]): string {
-  const open = items.filter(isOpen).length
-  const state = items.length === 0 ? 'задач нет' : `${count(items.length, 'задача', 'задачи', 'задач')}, не выполнено ${open}`
-  return `${weekdayFull(date)}, ${dayMonth(date)}: ${state}`
+function workoutLines(summary?: DaySummary): { key: string; text: string; closed: boolean }[] {
+  const done = summary?.workouts ?? []
+  if (done.length === 0) return []
+  return [{ key: 'workouts', text: 'Спорт', closed: true }]
 }
 
 function Lines({ items, summary }: { items: Occurrence[]; summary?: DaySummary }) {
   const lines = [
     ...notable(items).map((o) => ({ key: o.id, text: `${timeLabel(o)} ${titleOf(o)}`.trim(), closed: !isOpen(o) })),
-    ...(summary?.workouts ?? []).map((w) => ({ key: w.id, text: w.title, closed: true })),
-    ...(summary?.planned ?? []).map((p) => ({ key: `plan-${p.title}`, text: p.title, closed: false })),
+    ...workoutLines(summary),
   ]
   const shown = lines.slice(0, MAX_LINES)
   return (
@@ -61,10 +51,7 @@ export function MonthGrid({ grid, anchor, selected, today, byDate, daySummaries,
     <div data-testid="month-grid" role="group" aria-label="Месяц">
       <div className="grid grid-cols-7 border-b border-hairline">
         {WEEKDAYS_SHORT.map((label, index) => (
-          <span
-            key={label}
-            className={cn('py-2 text-center text-caption font-medium', index > 4 ? 'text-ink2' : 'text-muted')}
-          >
+          <span key={label} className={cn('py-2 text-center text-caption font-medium', index > 4 ? 'text-ink2' : 'text-muted')}>
             {label}
           </span>
         ))}
@@ -73,7 +60,7 @@ export function MonthGrid({ grid, anchor, selected, today, byDate, daySummaries,
         {grid.map((date) => {
           const items = byDate.get(date) ?? []
           const summary = daySummaries.get(date)
-          const state = dayState(items, summary)
+          const mark = dayMark(items, summary)
           const isToday = date === today
           const isSelected = date === selected
           const inMonth = sameMonth(date, anchor)
@@ -82,13 +69,13 @@ export function MonthGrid({ grid, anchor, selected, today, byDate, daySummaries,
               key={date}
               type="button"
               data-testid={`cell-${date}`}
-              data-state={state}
-              aria-label={ariaLabel(date, items)}
+              data-state={mark}
+              aria-label={dayLabel(date, items)}
               aria-pressed={isSelected}
               aria-current={isToday ? 'date' : undefined}
               onClick={() => onSelect(date)}
               className={cn(
-                'flex min-h-[52px] flex-col items-center border-b border-hairline px-0.5 pb-1 pt-1 transition-colors md:min-h-[112px] md:items-stretch md:border-r md:px-1.5 md:pt-1.5',
+                'flex min-h-12 flex-col items-center border-b border-hairline px-0.5 pb-1 pt-1 transition-colors md:min-h-[112px] md:items-stretch md:border-r md:px-1.5 md:pt-1.5',
                 isSelected && 'bg-tint',
                 !isSelected && 'hover:bg-fill',
               )}
@@ -101,12 +88,7 @@ export function MonthGrid({ grid, anchor, selected, today, byDate, daySummaries,
               >
                 {fromISO(date).getDate()}
               </span>
-              {!desktop && (
-                <span
-                  aria-hidden
-                  className={cn('mt-1 h-1.5 w-1.5 rounded-full', state === 'open' ? 'bg-bright' : state === 'closed' ? 'bg-muted' : 'bg-transparent')}
-                />
-              )}
+              {!desktop && <DayMarker mark={mark} />}
               {desktop && <Lines items={items} summary={summary} />}
             </button>
           )

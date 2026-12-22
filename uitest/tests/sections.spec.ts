@@ -1,22 +1,22 @@
 import { expect, test } from '@playwright/test'
-import { day, openPlan, openSection, pressBack, program, save, shot } from './helpers'
+import { day, openPlan, openSection, pressBack, save, shot } from './helpers'
 
 test.beforeEach(async ({ request }) => {
   expect((await request.post('/__test/reset')).ok()).toBeTruthy()
 })
 
 test('checkboxes hide sections and their parts', async ({ page, request }) => {
-  await save(request, 'program', program)
+  await save(request, 'workout', { title: 'Спина', type: 'strength', status: 'confirmed', groups: [{ name: 'Спина', order: 1, sets: 7, exercises: [] }] })
   await page.goto('/')
   await openPlan(page, 'calendar')
-  await expect(page.getByTestId(`cell-${day(1)}`)).toHaveAttribute('data-state', 'open')
+  await expect(page.getByTestId(`cell-${day()}`)).toHaveAttribute('data-state', 'closed')
   await openSection(page, 'settings')
   await shot(page, 'sections')
   await page.getByTestId('feature-parts-sport').click()
   await page.getByTestId('feature-sport.calendar').click()
   await page.getByTestId('sheet-close').click()
   await openPlan(page, 'calendar')
-  await expect(page.getByTestId(`cell-${day(1)}`)).toHaveAttribute('data-state', 'none')
+  await expect(page.getByTestId(`cell-${day()}`)).toHaveAttribute('data-state', 'none')
   await openSection(page, 'settings')
   await page.getByTestId('feature-sport').click()
   await expect(page.getByTestId('feature-parts-sport')).toHaveCount(0)

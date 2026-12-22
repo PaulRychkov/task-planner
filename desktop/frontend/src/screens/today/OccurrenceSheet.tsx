@@ -2,7 +2,7 @@ import { CalendarClock, Pencil, SkipForward } from 'lucide-react'
 import { relativeDay } from '../../lib/dates'
 import { describeRecurrence } from '../../lib/recurrence'
 import { duration } from '../../lib/format'
-import { canPostponeOccurrence, isOpen, timeLabel, titleOf, topicLabel } from '../../lib/occurrences'
+import { canPostponeOccurrence, isBlock, isGoal, isOpen, timeRange, titleOf, topicLabel } from '../../lib/occurrences'
 import type { Occurrence, Task } from '../../types'
 import { Button, List, Progress, Row, Sheet } from '../../ui'
 import type { OccurrenceActions } from './occurrenceActions'
@@ -19,7 +19,7 @@ interface OccurrenceSheetProps {
 
 function Facts({ occurrence, today }: { occurrence: Occurrence; today: string }) {
   const task = occurrence.task
-  const time = timeLabel(occurrence)
+  const time = timeRange(occurrence)
   const lines = [
     `${relativeDay(occurrence.date, today)}${time ? `, ${time}` : ''}`,
     topicLabel(task),
@@ -38,12 +38,16 @@ function TimeProgress({ occurrence, actions }: { occurrence: Occurrence; actions
   if (!target) return null
   const done = occurrence.progress_minutes
   const open = isOpen(occurrence)
+  const left = Math.max(0, target - done)
   return (
     <div className="px-4 py-3 md:px-6" data-testid="time-progress">
-      <p className="mb-2 text-body">
-        Сделано {duration(done)} из {duration(target)}
+      <p className="mb-2 flex items-baseline justify-between gap-3 text-body">
+        <span>
+          Сделано {duration(done)} из {duration(target)}
+        </span>
+        <span className="text-secondary text-muted">{left > 0 ? `осталось ${duration(left)}` : 'цель выполнена'}</span>
       </p>
-      <Progress value={done} target={target} label="Сделано времени" />
+      <Progress value={done} target={target} tone={left === 0 ? 'ok' : 'plain'} label="Сделано времени" />
       {open && (
         <div className="mt-3 flex gap-2">
           <Button
@@ -63,6 +67,11 @@ function TimeProgress({ occurrence, actions }: { occurrence: Occurrence; actions
   )
 }
 
+function completeLabel(occurrence: Occurrence): string {
+  if (isBlock(occurrence)) return 'Состоялось'
+  return isGoal(occurrence) ? 'Цель выполнена' : 'Выполнено'
+}
+
 export function OccurrenceSheet({ occurrence, today, actions, onClose, onEdit }: OccurrenceSheetProps) {
   const task = occurrence.task
   const open = isOpen(occurrence)
@@ -79,7 +88,7 @@ export function OccurrenceSheet({ occurrence, today, actions, onClose, onEdit }:
       footer={
         open ? (
           <Button variant="primary" block disabled={actions.busy} onClick={close(() => actions.complete(occurrence))} data-testid="sheet-complete">
-            Выполнено
+            {completeLabel(occurrence)}
           </Button>
         ) : undefined
       }

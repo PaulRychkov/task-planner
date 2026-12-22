@@ -17,6 +17,10 @@ export async function save(request: APIRequestContext, kind: string, data: unkno
   return (await res.json()).id
 }
 
+export async function freezeClock(page: Page, time: string, shift = 0): Promise<void> {
+  await page.clock.setFixedTime(new Date(`${day(shift)}T${time}:00+05:00`))
+}
+
 export const isPhone = (page: Page): boolean => (page.viewportSize()?.width ?? 0) < 768
 
 export async function openSection(page: Page, section: Section): Promise<void> {
@@ -43,6 +47,13 @@ export async function startGoal(page: Page): Promise<void> {
 
 export async function resetServer(request: APIRequestContext): Promise<void> {
   expect((await request.post('/__test/reset')).ok()).toBeTruthy()
+}
+
+export async function chooseDay(page: Page, shift: number): Promise<void> {
+  await expect(page.getByTestId('day-panel')).toBeVisible()
+  const cell = page.getByTestId(`cell-${day(shift)}`)
+  if ((await cell.count()) === 0) await page.getByTestId('calendar-next').click()
+  await cell.click()
 }
 
 export async function openPlan(page: Page, tab: 'calendar' | 'tasks' = 'calendar'): Promise<void> {

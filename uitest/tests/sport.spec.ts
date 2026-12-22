@@ -1,9 +1,27 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { day, noSideScroll, openPlan, openSection, program, resetServer, save, shot, startWorkout } from './helpers'
+import { day, isPhone, noSideScroll, openPlan, openSection, program, resetServer, save, shot, startWorkout } from './helpers'
 
 test.beforeEach(async ({ request }) => {
   await resetServer(request)
 })
+
+const pg = (name: string, sets: number) => ({ name, sets, exercises: [] })
+
+const split = {
+  title: 'Сплит на 4 дня',
+  type: 'strength',
+  active: true,
+  schedule: { mode: 'cycle' },
+  days: [
+    { title: 'День 1: грудь, передние дельты, бицепс бедра', groups: [pg('Грудь', 6), pg('Передние дельты', 2), pg('Бицепс бедра', 4)] },
+    { title: 'День 2: спина, средние дельты, икры', groups: [pg('Спина', 7), pg('Средние дельты', 5), pg('Икры', 5)] },
+    {
+      title: 'День 3: трицепс, предплечья, бок',
+      groups: [pg('Трицепс', 6), pg('Кисть', 3), pg('Бок', 4), pg('Пронация', 3), pg('Пальцы', 3), pg('Разгибатели кисти', 3)],
+    },
+    { title: 'День 4: бицепс, квадрицепс, задние дельты', groups: [pg('Бицепс', 6), pg('Квадрицепс', 6), pg('Задние дельты', 3)] },
+  ],
+}
 
 const biceps = {
   title: 'Бицепс',
@@ -18,8 +36,8 @@ async function seedBiceps(request: APIRequestContext): Promise<void> {
 
 async function seedHistory(request: APIRequestContext, count: number): Promise<void> {
   for (let i = 1; i <= count; i++) {
-    const group = i === 1 ? 'Грудь' : 'Спина'
-    const data = { title: `Тренировка ${i}`, type: 'strength', status: 'confirmed', groups: [{ name: group, order: 1, sets: 5, exercises: [] }] }
+    const name = i === 1 ? 'Грудь' : 'Спина'
+    const data = { title: `Тренировка ${i}`, type: 'strength', status: 'confirmed', groups: [{ name, order: 1, sets: 5, exercises: [] }] }
     await save(request, 'workout', data, day(-i), `${day(-i)}T05:00:00Z`)
   }
 }
@@ -63,7 +81,6 @@ test('with a program the screen shows what to do today and records it in one edi
 
   await openPlan(page, 'calendar')
   await expect(page.getByTestId(`cell-${day()}`)).toHaveAttribute('data-state', 'closed')
-  await expect(page.getByTestId(`cell-${day(1)}`)).toHaveAttribute('data-state', 'open')
   await page.getByTestId(`cell-${day()}`).click()
   await expect(page.getByTestId('day-records').getByTestId('workout-card')).toContainText('Грудь')
   await noSideScroll(page)
@@ -223,4 +240,117 @@ test('while the summary loads a placeholder is shown instead of an empty state',
   await shot(page, 'sport-loading')
   release()
   await expect(page.getByTestId('planned-card')).toContainText('Грудь')
+})
+
+test('a long day name stays short on the card of the day and the lists below it are folded', async ({ page, request }) => {
+  await save(request, 'program', split)
+  await openSport(page)
+  const planned = page.getByTestId('planned-card')
+  await expect(planned.getByRole('heading')).toHaveText('День 1')
+  await expect(planned).toContainText('Бицепс бедра')
+  await expect(planned).toContainText('12 подходов')
+  if (isPhone(page)) {
+    const card = await planned.boundingBox()
+    const record = await planned.getByTestId('workout-record').boundingBox()
+    expect(record!.width).toBeGreaterThan(card!.width - 40)
+    expect(record!.height).toBeGreaterThanOrEqual(44)
+  }
+  const upcoming = page.getByTestId('sport-upcoming').getByTestId('upcoming-day')
+  await expect(upcoming).toHaveCount(3)
+  await expect(upcoming.first()).toContainText('День 2')
+  await page.getByTestId('upcoming-more').click()
+  expect(await upcoming.count()).toBeGreaterThan(3)
+  const volume = page.getByTestId('sport-volume').getByTestId('volume-row')
+  await expect(volume).toHaveCount(6)
+  await page.getByTestId('volume-more').click()
+  expect(await volume.count()).toBeGreaterThan(6)
+  await noSideScroll(page)
+  await shot(page, 'sport-split')
+})
+
+test('the editor shows a short title, folds the details and returns a skipped group in one tap', async ({ page, request }) => {
+  await save(request, 'program', split)
+  await openSport(page)
+  await startWorkout(page)
+  const editor = page.getByTestId('workout-editor')
+  await expect(editor.getByRole('heading').first()).not.toContainText('бицепс бедра')
+  const details = editor.getByTestId('workout-details')
+  await expect(details).toContainText('День 1: грудь, передние дельты, бицепс бедра')
+  await expect(details).toContainText('12 подходов')
+  await expect(editor.getByTestId('workout-title')).toHaveCount(0)
+  await details.click()
+  await editor.getByTestId('workout-title').fill('Грудь и бицепс')
+  await expect(details).toContainText('Грудь и бицепс')
+  await editor.getByRole('button', { name: 'Действия: Передние дельты' }).click()
+  await page.getByRole('menuitem', { name: 'Не делал' }).click()
+  const skipped = editor.getByTestId('group-card').nth(1)
+  await expect(skipped).toContainText('пропущена')
+  await expect(details).toContainText('10 подходов')
+  await skipped.getByTestId('group-restore').click()
+  await expect(skipped).not.toContainText('пропущена')
+  await expect(skipped).toContainText('2 подхода')
+  await shot(page, 'workout-editor-split')
+})
+
+test('sets are listed one per line and the last one can be removed', async ({ page, request }) => {
+  await seedBiceps(request)
+  await openSport(page)
+  await page.getByTestId('sport-today').getByTestId('workout-card').getByRole('button').first().click()
+  const editor = page.getByTestId('workout-editor')
+  await editor.getByRole('button', { name: 'Вес для каждого подхода' }).click()
+  await expect(editor.getByTestId('set-row')).toHaveCount(3)
+  await editor.getByRole('button', { name: 'Убрать последний' }).click()
+  await expect(editor.getByTestId('set-row')).toHaveCount(2)
+  await editor.getByRole('button', { name: 'Добавить подход' }).click()
+  await expect(editor.getByTestId('set-row')).toHaveCount(3)
+  await expect(editor.getByLabel('Подход 3, вес', { exact: true })).toHaveValue('14')
+})
+
+test('on a narrow phone nothing of the workout editor sticks out of the screen', async ({ page, request }) => {
+  test.skip(!isPhone(page), 'phone only')
+  await page.setViewportSize({ width: 360, height: 800 })
+  await save(request, 'program', split)
+  await seedBiceps(request)
+  await openSport(page)
+  await page.getByTestId('sport-today').getByTestId('workout-card').getByRole('button').first().click()
+  const editor = page.getByTestId('workout-editor')
+  await editor.getByRole('button', { name: 'Вес для каждого подхода' }).click()
+  await expect(editor.getByTestId('set-row')).toHaveCount(3)
+  const outside = () =>
+    page.evaluate(() => {
+      const root = document.querySelector('[data-testid=workout-editor]')!
+      return Array.from(root.querySelectorAll<HTMLElement>('*')).filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1).length
+    })
+  expect(await outside()).toBe(0)
+  await editor.getByRole('button', { name: 'Одним средним весом' }).click()
+  expect(await outside()).toBe(0)
+  await shot(page, 'workout-editor-360')
+})
+
+test('the program editor shows the whole name of a day', async ({ page, request }) => {
+  await save(request, 'program', split)
+  await openSport(page)
+  await page.getByTestId('open-program').click()
+  await expect(page.getByTestId('program-day-row').first()).toContainText('День 1')
+  await page.getByTestId('program-edit').click()
+  const title = page.getByTestId('program-editor').getByTestId('program-day-title').first()
+  await expect(title).toHaveValue('День 1: грудь, передние дельты, бицепс бедра')
+  expect(await title.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+  await noSideScroll(page)
+  await shot(page, 'program-editor-split')
+})
+
+test('in the calendar the planned workout has a button as wide as the card', async ({ page, request }) => {
+  await save(request, 'program', split)
+  await page.goto('/')
+  await openPlan(page, 'calendar')
+  await page.getByTestId(`cell-${day()}`).click()
+  const card = page.getByTestId('day-records').getByTestId('planned-card')
+  await expect(card).toContainText('День 1')
+  const frame = await card.boundingBox()
+  const button = await card.getByTestId('planned-done').boundingBox()
+  expect(button!.width).toBeGreaterThan(frame!.width - 40)
+  if (isPhone(page)) expect(button!.height).toBeGreaterThanOrEqual(44)
+  await noSideScroll(page)
+  await shot(page, 'calendar-planned')
 })

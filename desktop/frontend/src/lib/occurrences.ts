@@ -13,11 +13,34 @@ export const overdueOf = (list: Occurrence[], today: string): Occurrence[] => li
 
 const ROUTINE_KINDS = new Set(['daily', 'weekdays', 'weekends', 'days_of_week', 'every_n_days'])
 
-export const isRoutine = (o: Occurrence): boolean => !!o.task && ROUTINE_KINDS.has(o.task.recurrence_kind)
+export const isRoutineTask = (task: Task): boolean => ROUTINE_KINDS.has(task.recurrence_kind)
 
-export const isTimed = (o: Occurrence): boolean => o.task?.start_time_minutes != null && !o.task.all_day
+export const isRoutine = (o: Occurrence): boolean => !!o.task && isRoutineTask(o.task)
+
+export const taskIsTimed = (task: Task): boolean => task.start_time_minutes != null && !task.all_day
+
+export const taskIsGoal = (task: Task): boolean => !taskIsTimed(task) && (task.effort_minutes ?? 0) > 0
+
+export const isTimed = (o: Occurrence): boolean => !!o.task && taskIsTimed(o.task)
 
 export const startOf = (o: Occurrence): number | null => (isTimed(o) ? o.task!.start_time_minutes! : null)
+
+export const durationOf = (o: Occurrence): number => Math.max(0, o.task?.estimated_duration_minutes ?? 0)
+
+export const isBlock = (o: Occurrence): boolean => isTimed(o) && durationOf(o) > 0
+
+export const isGoal = (o: Occurrence): boolean => !!o.task && taskIsGoal(o.task)
+
+export const goalMinutes = (o: Occurrence): number => (isGoal(o) ? o.task!.effort_minutes! : 0)
+
+export function taskRange(task: Task): string {
+  if (!taskIsTimed(task)) return ''
+  const start = task.start_time_minutes!
+  const length = Math.max(0, task.estimated_duration_minutes ?? 0)
+  return length > 0 ? `${minutesToTime(start)}–${minutesToTime(start + length)}` : minutesToTime(start)
+}
+
+export const timeRange = (o: Occurrence): string => (o.task ? taskRange(o.task) : '')
 
 export const timeLabel = (o: Occurrence): string => (isTimed(o) ? minutesToTime(o.task!.start_time_minutes!) : '')
 

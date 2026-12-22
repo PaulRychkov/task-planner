@@ -111,14 +111,14 @@ export default function GoalEditor({ view, onClose }: GoalEditorProps) {
             </Select>
           )}
         </Field>
+        <Field label="Единица измерения" hint="Например: кг, %, раз.">
+          {(id) => <TextInput id={id} value={form.unit} data-testid="goal-unit" onChange={(event) => change({ unit: event.target.value })} />}
+        </Field>
         <div className="grid grid-cols-3 gap-3">
           {figure('Было', form.start, 'goal-start', (start) => change({ start }))}
           {figure('Сейчас', form.current, 'goal-current', (current) => change({ current }))}
           {figure('Нужно', form.target, 'goal-target', (target) => change({ target }))}
         </div>
-        <Field label="Единица">
-          {(id) => <TextInput id={id} value={form.unit} data-testid="goal-unit" onChange={(event) => change({ unit: event.target.value })} />}
-        </Field>
         <Field label="Срок">
           {(id) => <TextInput id={id} type="date" value={form.deadline} data-testid="goal-deadline" onChange={(event) => change({ deadline: event.target.value })} />}
         </Field>

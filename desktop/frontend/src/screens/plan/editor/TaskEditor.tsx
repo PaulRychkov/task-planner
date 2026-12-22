@@ -6,9 +6,10 @@ import { useDirtyGuard } from '../../../nav/dirtyGuard'
 import { topicOptions } from '../../../lib/tree'
 import type { Task, Topic } from '../../../types'
 import { Button, Dialog, Field, Notice, Page, Select, TextInput, toast } from '../../../ui'
+import { DateField } from './DateField'
 import { MoreFields } from './MoreFields'
 import { RecurrenceFields } from './RecurrenceFields'
-import { WhenFields } from './WhenFields'
+import { TypeFields } from './TypeFields'
 import { draftToInput, validateDraft, type DraftErrors } from './taskDraft'
 import { useTaskDraft } from './useTaskDraft'
 
@@ -87,6 +88,9 @@ export function TaskEditor({ task, date, topics, onClose }: TaskEditorProps) {
             />
           )}
         </Field>
+        <TypeFields draft={draft} errors={errors} change={change} />
+        <DateField draft={draft} errors={errors} change={change} />
+        <RecurrenceFields draft={draft} errors={errors} change={change} />
         <Field label="Тема">
           {(id) => (
             <Select id={id} value={draft.topicId} onChange={(event) => change({ topicId: event.target.value })} data-testid="task-topic">
@@ -99,8 +103,6 @@ export function TaskEditor({ task, date, topics, onClose }: TaskEditorProps) {
             </Select>
           )}
         </Field>
-        <WhenFields draft={draft} errors={errors} change={change} />
-        <RecurrenceFields draft={draft} errors={errors} change={change} />
         <MoreFields draft={draft} change={change} />
       </form>
       {guard.dialog}

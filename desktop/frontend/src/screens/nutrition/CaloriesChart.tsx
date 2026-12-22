@@ -1,6 +1,7 @@
 import { dayMonth, humanDate } from '../../lib/dates'
 import { num } from '../../wellness'
 import type { Overview } from '../../wellness'
+import { Panel } from '../../components/wellness/blocks'
 import { Section, cn } from '../../ui'
 
 const CHART_HEIGHT = 128
@@ -16,7 +17,7 @@ export function CaloriesChart({ overview, onPick }: { overview: Overview; onPick
   const gap = overview.days.length > DENSE_DAYS ? 'gap-px' : 'gap-1'
   return (
     <Section title="Калории по дням" testid="calories-chart">
-      <div>
+      <Panel>
         <div className="flex gap-2">
           <div className="flex w-12 shrink-0 flex-col justify-between text-caption tabular-nums text-muted" style={{ height: CHART_HEIGHT }}>
             <span>{num(top)}</span>
@@ -54,11 +55,11 @@ export function CaloriesChart({ overview, onPick }: { overview: Overview; onPick
           </div>
         )}
         <p className="mt-2 text-secondary text-muted">
-          {target > 0 && `Пунктир: норма ${num(target)} ккал. `}
-          {partial && 'Серые столбцы: день записан не полностью. '}
+          {target > 0 && `Пунктир — норма, ${num(target)} ккал. `}
+          {partial && 'Серые столбцы — день записан не полностью. '}
           Нажмите на столбец, чтобы открыть день.
         </p>
-      </div>
+      </Panel>
     </Section>
   )
 }

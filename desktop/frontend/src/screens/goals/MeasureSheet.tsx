@@ -5,6 +5,7 @@ import { todayISO } from '../../lib/dates'
 import { atTime, clock, wellness } from '../../wellness'
 import type { BodyMetric } from '../../wellness'
 import { Button, Field, Sheet, TextInput, toast } from '../../ui'
+import { UnitInput } from './UnitInput'
 import { parseFigure } from './goalData'
 
 export default function MeasureSheet({ onClose }: { onClose: () => void }) {
@@ -41,11 +42,11 @@ export default function MeasureSheet({ onClose }: { onClose: () => void }) {
       }
     >
       <div className="grid grid-cols-2 gap-3 px-4 pb-4 pt-3 md:px-6">
-        <Field label="Вес, кг">
-          {(id) => <TextInput id={id} inputMode="decimal" value={weight} data-testid="measure-weight" onChange={(event) => setWeight(event.target.value)} />}
+        <Field label="Вес">
+          {(id) => <UnitInput id={id} unit="кг" value={weight} data-testid="measure-weight" onChange={(event) => setWeight(event.target.value)} />}
         </Field>
-        <Field label="Жир, %">
-          {(id) => <TextInput id={id} inputMode="decimal" value={fat} data-testid="measure-fat" onChange={(event) => setFat(event.target.value)} />}
+        <Field label="Жир">
+          {(id) => <UnitInput id={id} unit="%" value={fat} data-testid="measure-fat" onChange={(event) => setFat(event.target.value)} />}
         </Field>
         <Field label="День">
           {(id) => (

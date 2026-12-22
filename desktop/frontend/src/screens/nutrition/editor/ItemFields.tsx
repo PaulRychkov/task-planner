@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
+import { round } from '../../../components/wellness/blocks'
 import { Button, IconButton, NumberInput, Stepper, TextInput, cn, inputClass } from '../../../ui'
+import { macroFine } from '../nutritionText'
 import { scale, withNutrient, type EditItem } from './mealDraft'
 
 const COMPOSITION: { key: string; title: string; unit: string }[] = [
@@ -15,7 +17,9 @@ const GRAM_STEP = 10
 const GRAM_MAX = 5000
 const numberClass = cn(inputClass, 'border border-muted py-2 text-right tabular-nums')
 const kcalClass =
-  'min-h-control w-24 rounded-xl border border-muted bg-surface px-3 py-2 text-right text-body tabular-nums text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 md:min-h-control-md'
+  'min-h-control w-20 rounded-xl border border-muted bg-surface px-3 py-2 text-right text-body tabular-nums text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/30 md:min-h-control-md'
+
+const shown = (value: number | undefined, digits: number): number | undefined => (value === undefined ? undefined : round(value, digits))
 
 interface ItemFieldsProps {
   item: EditItem
@@ -42,15 +46,22 @@ export function ItemFields({ item, onChange, onRemove }: ItemFieldsProps) {
           <NumberInput
             label="ккал"
             className={kcalClass}
-            value={item.nutrients.kcal}
+            value={shown(item.nutrients.kcal, 0)}
             onChange={(v) => onChange(withNutrient(item, 'kcal', v))}
           />
           <span className="text-body text-muted">ккал</span>
         </span>
       </div>
-      <Button variant="text" className="-ml-4 mt-1" aria-expanded={open} data-testid="item-composition" onClick={() => setOpen(!open)}>
-        {open ? 'Скрыть состав' : 'Состав'}
-      </Button>
+      <div className="mt-1 flex items-center justify-between gap-2">
+        {!open && (
+          <p data-testid="item-macros" className="min-w-0 text-secondary text-muted">
+            {macroFine(item.nutrients)}
+          </p>
+        )}
+        <Button variant="text" className="-mr-4 ml-auto shrink-0" aria-expanded={open} data-testid="item-composition" onClick={() => setOpen(!open)}>
+          {open ? 'Скрыть состав' : 'Состав'}
+        </Button>
+      </div>
       {open && (
         <div className="mt-1 grid grid-cols-2 gap-3 min-[420px]:grid-cols-3">
           {COMPOSITION.map((field) => (
@@ -61,7 +72,7 @@ export function ItemFields({ item, onChange, onRemove }: ItemFieldsProps) {
               <NumberInput
                 label={field.title}
                 className={numberClass}
-                value={item.nutrients[field.key]}
+                value={shown(item.nutrients[field.key], 1)}
                 onChange={(v) => onChange(withNutrient(item, field.key, v))}
               />
             </div>

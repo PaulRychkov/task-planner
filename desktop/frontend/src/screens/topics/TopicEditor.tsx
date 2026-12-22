@@ -107,10 +107,10 @@ export function TopicEditor({ topic, topics, onClose }: TopicEditorProps) {
             />
           )}
         </Field>
-        <Field label="Описание">
-          {(id) => <TextArea id={id} rows={2} value={draft.description} data-testid="topic-description" onChange={(event) => change({ description: event.target.value })} />}
+        <Field label="Описание" hint="Необязательно. Видно в списке под названием.">
+          {(id) => <TextArea id={id} rows={3} value={draft.description} data-testid="topic-description" onChange={(event) => change({ description: event.target.value })} />}
         </Field>
-        <Field label="Входит в тему">
+        <Field label="Входит в тему" hint="Так получается вложенность: например, «Работа» → «Отчёты».">
           {(id) => (
             <Select id={id} value={draft.parentId} data-testid="topic-parent" onChange={(event) => change({ parentId: event.target.value })}>
               <option value="">Верхний уровень</option>

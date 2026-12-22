@@ -61,26 +61,3 @@ export function IconButton({ icon: Icon, label, tone = 'plain', className, type 
     </button>
   )
 }
-
-interface FabProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-label'> {
-  icon: LucideIcon
-  label: string
-}
-
-export function Fab({ icon: Icon, label, className, type = 'button', ...rest }: FabProps) {
-  return (
-    <button
-      type={type}
-      aria-label={label}
-      title={label}
-      className={cn(
-        'fixed right-4 z-20 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-white shadow-float active:brightness-90 md:hidden',
-        'bottom-[calc(5rem+env(safe-area-inset-bottom,0px))]',
-        className,
-      )}
-      {...rest}
-    >
-      <Icon size={24} aria-hidden />
-    </button>
-  )
-}

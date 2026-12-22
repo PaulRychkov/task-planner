@@ -121,6 +121,20 @@ test('the body is listed with its weekly change and a chart with axis labels', a
   await shot(page, 'body')
 })
 
+test('a single measurement is the main figure and the chart waits for the second one', async ({ page, request }) => {
+  await save(request, 'body', { weight: 69, fat: 14 }, day(-1), `${day(-1)}T04:00:00Z`)
+  await openGoals(page)
+  const body = page.getByTestId('body-section')
+  await expect(body.getByTestId('body-weight')).toContainText('69 кг')
+  await expect(body.getByTestId('body-weight')).toContainText('измерен')
+  await expect(body.getByTestId('body-fat')).toContainText('14 %')
+  await expect(body.getByTestId('body-chart-block')).toContainText('Один замер')
+  await expect(body.getByTestId('body-chart')).toHaveCount(0)
+  await expect(body.getByTestId('measure-add')).toBeVisible()
+  await noSideScroll(page)
+  await shot(page, 'body-single')
+})
+
 test('the daily expense is explained in words on tap', async ({ page, request }) => {
   await seedBody(request)
   await save(request, 'profile', { sex: 'male', birth_date: '1990-01-01', height: 180, activity: 1.55 })

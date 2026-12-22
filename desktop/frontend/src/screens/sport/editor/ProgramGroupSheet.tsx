@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowUp, Check, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
+import { Tick } from '../../../components/wellness/blocks'
 import type { ExerciseGroup } from '../../../wellness'
 import { Button, Field, List, Row, Sheet, Stepper, StepRow, TextInput } from '../../../ui'
 import type { ProgramGroupDraft } from './programDraft'
@@ -32,8 +33,9 @@ export function ProgramGroupSheet({ group, known, first, last, onChange, onMove,
         <StepRow label="Подходов за тренировку">
           <Stepper value={group.sets} max={40} label="Подходов за тренировку" testid="program-group-sets" onChange={(sets) => onChange({ ...group, sets })} />
         </StepRow>
+        {known && known.exercises.length > 0 && <p className="mt-3 text-secondary font-medium text-ink">Какие упражнения в этой группе</p>}
         {known && known.exercises.length > 0 && (
-          <List className="mt-2">
+          <List className="mt-1">
             {known.exercises.map((e) => {
               const on = chosen.has(e.name.toLowerCase())
               return (
@@ -41,7 +43,7 @@ export function ProgramGroupSheet({ group, known, first, last, onChange, onMove,
                   key={e.name}
                   testid="program-exercise-option"
                   title={e.name}
-                  leading={on ? <Check size={20} className="text-accent" aria-hidden /> : <span className="w-5" aria-hidden />}
+                  leading={<Tick on={on} />}
                   selected={on}
                   onPress={() => toggle(e.name)}
                   pressLabel={`${e.name}${on ? ': выбрано' : ''}`}
