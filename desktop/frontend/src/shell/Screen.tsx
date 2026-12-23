@@ -1,6 +1,7 @@
 import { ChevronLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { checkConnection, useOnline } from '../data/connection'
+import { useLink } from '../data/link'
 import { Button, IconButton } from '../ui/Button'
 import { cn } from '../ui/cn'
 
@@ -14,17 +15,26 @@ interface ScreenProps {
   testid?: string
 }
 
-export function OfflineLine() {
-  if (useOnline()) return null
+function ConnectionLine({ alarming, text, onRetry }: { alarming: boolean; text: string; onRetry?: () => void }) {
   return (
     <div role="status" data-testid="offline-line" className="flex min-h-10 items-center gap-3 border-b border-hairline bg-surface px-4 text-secondary text-ink md:px-6">
-      <span className="h-2 w-2 shrink-0 rounded-full bg-danger" aria-hidden />
-      <span className="min-w-0 flex-1">Нет связи с сервером</span>
-      <Button variant="text" className="min-h-10 py-0 md:min-h-8" onClick={() => void checkConnection()}>
-        Повторить
-      </Button>
+      <span className={cn('h-2 w-2 shrink-0 rounded-full', alarming ? 'bg-danger' : 'bg-primary')} aria-hidden />
+      <span className="min-w-0 flex-1">{text}</span>
+      {onRetry && (
+        <Button variant="text" className="min-h-10 py-0 md:min-h-8" onClick={onRetry}>
+          Повторить
+        </Button>
+      )}
     </div>
   )
+}
+
+export function OfflineLine() {
+  const online = useOnline()
+  const link = useLink()
+  if (!online) return <ConnectionLine alarming text="Нет связи с сервером" onRetry={() => void checkConnection()} />
+  if (link?.waitingForFirst) return <ConnectionLine alarming={link.troubled} text={link.text} />
+  return null
 }
 
 export function Screen({ title, subtitle, actions, onBack, children, width = 'narrow', testid }: ScreenProps) {

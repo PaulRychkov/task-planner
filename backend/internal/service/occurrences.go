@@ -72,6 +72,48 @@ func (s *OccurrenceService) Complete(ctx context.Context, id uuid.UUID) (*models
 	return result, nil
 }
 
+func (s *OccurrenceService) Reopen(ctx context.Context, id uuid.UUID) (*models.TaskOccurrence, error) {
+	var result *models.TaskOccurrence
+	err := s.store.InTx(ctx, func(tx repository.Store) error {
+		occ, err := tx.Occurrences().Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if occ.Status != models.OccurrenceCompleted && occ.Status != models.OccurrenceSkipped {
+			return conflict(fmt.Sprintf("cannot reopen occurrence in status %q", occ.Status))
+		}
+		task := occ.Task
+		if task == nil {
+			return fmt.Errorf("occurrence %s has no task loaded", id)
+		}
+		occ.Task = nil
+		occ.Status = models.OccurrencePending
+		occ.CompletedAt = nil
+		if err := tx.Occurrences().Update(ctx, occ); err != nil {
+			return err
+		}
+		if err := emitOccurrenceReopened(ctx, tx, occ, task); err != nil {
+			return err
+		}
+		if s.closesTask(task, occ) && task.Progress == models.ProgressCompleted {
+			task.Progress = models.ProgressNeedsAction
+			if err := tx.Tasks().Update(ctx, task); err != nil {
+				return err
+			}
+			if err := emitTaskEvent(ctx, tx, "task.updated", task); err != nil {
+				return err
+			}
+		}
+		occ.Task = task
+		result = occ
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
 func (s *OccurrenceService) AddProgress(ctx context.Context, id uuid.UUID, deltaMinutes int) (*models.TaskOccurrence, error) {
 	if deltaMinutes == 0 {
 		return nil, invalid("minutes must be non-zero")

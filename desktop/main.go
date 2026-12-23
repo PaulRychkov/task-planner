@@ -38,6 +38,7 @@ func main() {
 		AssetServer:      &assetserver.Options{Assets: assets},
 		StartHidden:      l.hidden(),
 		OnStartup:        app.Startup,
+		OnShutdown:       app.Shutdown,
 		OnBeforeClose:    app.beforeClose,
 		SingleInstanceLock: &options.SingleInstanceLock{
 			UniqueId:               instanceUnique,

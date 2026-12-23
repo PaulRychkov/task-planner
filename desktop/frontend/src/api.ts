@@ -64,7 +64,14 @@ export async function request<T>(method: string, path: string, body?: unknown): 
   return data as T
 }
 
+export interface LinkStatus {
+  last_ok: string
+  trouble: string
+}
+
 export const api = {
+  link: () => request<LinkStatus | undefined>('GET', '/api/v1/link'),
+
   listTopics: (includeArchived = false) =>
     request<Topic[]>('GET', `/api/v1/topics?include_archived=${includeArchived}`),
   createTopic: (input: { name: string; parent_id?: string | null; description?: string | null }) =>
@@ -87,6 +94,7 @@ export const api = {
     ),
   completeOccurrence: (id: string) => request<Occurrence>('POST', `/api/v1/occurrences/${id}/complete`),
   skipOccurrence: (id: string) => request<Occurrence>('POST', `/api/v1/occurrences/${id}/skip`),
+  reopenOccurrence: (id: string) => request<Occurrence>('POST', `/api/v1/occurrences/${id}/reopen`),
   addProgress: (id: string, minutes: number) =>
     request<Occurrence>('POST', `/api/v1/occurrences/${id}/progress`, { minutes }),
 

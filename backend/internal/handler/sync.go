@@ -59,3 +59,11 @@ func (h *Handler) syncApply(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, res)
 }
+
+func (h *Handler) linkStatus(c *gin.Context) {
+	if h.link == nil {
+		c.Status(http.StatusNoContent)
+		return
+	}
+	c.JSON(http.StatusOK, h.link(c.Request.Context()))
+}

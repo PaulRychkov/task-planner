@@ -1,4 +1,5 @@
-import { CircleAlert, Info, Monitor, Power, RefreshCw, Smartphone, X } from 'lucide-react'
+import { CircleAlert, Cloud, CloudOff, Info, Monitor, Power, RefreshCw, Smartphone, X } from 'lucide-react'
+import { useLink } from '../../data/link'
 import { androidHost, hasLifecycle, needsAttention, usePhoneChecks, type LifecycleControl, type PhoneCheck } from '../../lifecycle'
 import { Button, List, Row, Section, Switch } from '../../ui'
 
@@ -56,6 +57,13 @@ export function PhoneNotes() {
   )
 }
 
+function LinkRow() {
+  const link = useLink()
+  if (!link || androidHost) return null
+  const Icon = link.troubled ? CloudOff : Cloud
+  return <Row testid="link-row" leading={<Icon size={20} aria-hidden />} title="Обмен с сервером" secondary={link.text} wrap />
+}
+
 export function AppRows({ lifecycle }: { lifecycle: LifecycleControl }) {
   if (!hasLifecycle) return null
   const { selfRestore, change, ask, close } = lifecycle
@@ -74,6 +82,7 @@ export function AppRows({ lifecycle }: { lifecycle: LifecycleControl }) {
           }
           trailing={<Switch checked={selfRestore} onChange={change} label="Работать в фоне" testid="self-restore" />}
         />
+        <LinkRow />
         <Row testid="app-close" leading={<X size={20} aria-hidden />} title={androidHost ? 'Закрыть приложение' : 'Закрыть окно'} onPress={close} />
         <Row testid="app-exit" leading={<Power size={20} className="text-danger" aria-hidden />} title="Выключить полностью" onPress={() => ask('exit')} />
         {androidHost && (

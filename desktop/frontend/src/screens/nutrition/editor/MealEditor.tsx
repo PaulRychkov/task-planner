@@ -30,7 +30,7 @@ export default function MealEditor({ date, record, preset, seed, onClose, onSave
   const quick = !record && !preset && !seed
   const dishes = useDishes('frequent', quick)
   const { run, busy } = useAction()
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial)
+  const dirty = JSON.stringify(toMeal(draft, record)) !== JSON.stringify(toMeal(initial, record))
   const guard = useDirtyGuard(dirty, onClose)
 
   const change = (patch: Partial<MealDraft>) => setDraft((now) => ({ ...now, ...patch }))

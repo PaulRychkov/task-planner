@@ -1,6 +1,6 @@
 # tasks desktop — Windows client of the task planner
 
-Desktop client for Windows 10/11 built with Wails v2 (WebView2), React 18, TypeScript and Tailwind CSS. A thin client of the backend REST API (`http://localhost:8081`) in the gopher blue palette (`#00ADD8`).
+Desktop client for Windows 10/11 built with Wails v2 (WebView2), React 18, TypeScript and Tailwind CSS. The backend runs inside the app on a local SQLite database (`127.0.0.1:18081`, REST and MCP) and exchanges changes with the server, so the app works the same with a bad connection or without any. Gopher blue palette (`#00ADD8`).
 
 ## Features
 
@@ -8,13 +8,14 @@ Desktop client for Windows 10/11 built with Wails v2 (WebView2), React 18, TypeS
 - Marks right on the calendar: ✓ done, ✕ deliberately skipped; missed and overdue pending occurrences are highlighted in red; "Reschedule missed" shifts the chains of all overdue tasks (reschedule-missed for each).
 - **Tasks**: a multi-level topic tree (parent_id) with tasks inside and a "No topic" group; a form with every recurrence kind — once, daily, weekdays, weekends, days of week, every N days or weeks, monthly (with a day of month), spaced repetition with four planner presets (basic, Ebbinghaus, intensive, Anki) or custom intervals; topic, priority 0–9, deadline (for once), all day. A task has either a fixed time of a continuous event with a duration or an effort in `effort_minutes` (shown in pomodoros in the form and the list), and the "Pomodoros" flag (`requires_pomodoro`). The form also sets how the time counts (useful, needed but not work, rest), whether the bot asks if a fixed-time event has started, and whether its real time comes from band workouts.
 - **Topics**: a reference list with descriptions, archiving and deletion.
-- **Backend availability**: the indicator polls the backend every 15 seconds while it is up and every 4 seconds while it is down; when it comes back the calendar reloads by itself, so the app can start before the backend or the tunnel to it.
+- **Exchange with the server**: Settings show when the last exchange was and what prevents the next one; until the first exchange every screen says that the data is still being loaded.
 
 ## Structure
 
 ```
 main.go               Wails window, embedded frontend/dist
-app.go                GetBackendURL binding (env TASKS_API_URL)
+app.go                bindings of the window: address of the core, lifecycle
+core.go               the backend inside the app: local database, exchange with the server
 wails.json            Wails CLI config and version info
 frontend/
 ├── src/App.tsx       layout: sidebar, views, backend availability indicator
@@ -26,8 +27,6 @@ frontend/
 ```
 
 ## Getting started
-
-A running backend is needed (see [../backend/README.md](../backend/README.md)).
 
 ```powershell
 & "$env:USERPROFILE\go\bin\wails.exe" dev     # hot reload
@@ -48,4 +47,9 @@ Install as a Windows app with `infra/windows/install-desktop-apps.ps1` from the 
 
 ## Configuration
 
-`TASKS_API_URL` — backend address (`http://localhost:8081` by default); read by the Go side and passed to the frontend through the `GetBackendURL` binding.
+`.env` next to the executable (see `.env.example`):
+
+- `TASKS_SYNC_URL`, `TASKS_SYNC_TOKEN` — the server to exchange with; without them the app keeps everything on this computer.
+- `TASKS_API_URL` — address of another backend; with it the app opens no database of its own and works as a thin client.
+
+The data and the log are in `%APPDATA%\tasks-desktop` (`tasks.db`, `tasks.log`).

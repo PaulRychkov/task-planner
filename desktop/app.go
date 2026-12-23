@@ -14,25 +14,40 @@ type App struct {
 	ctx     context.Context
 	launch  launch
 	life    *lifecycle
+	core    *localCore
 	exiting atomic.Bool
 }
 
 func NewApp(l launch, life *lifecycle) *App {
-	return &App{launch: l, life: life}
+	app := &App{launch: l, life: life}
+	if os.Getenv(remoteEnv) == "" {
+		app.core = newLocalCore(life.dir)
+	}
+	return app
 }
 
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	if a.launch.exit {
 		a.Exit()
+		return
+	}
+	if a.core != nil {
+		go a.core.run(ctx)
+	}
+}
+
+func (a *App) Shutdown(context.Context) {
+	if a.core != nil {
+		a.core.close()
 	}
 }
 
 func (a *App) GetBackendURL() string {
-	if url := os.Getenv("TASKS_API_URL"); url != "" {
-		return url
+	if a.core == nil {
+		return os.Getenv(remoteEnv)
 	}
-	return "http://localhost:8081"
+	return coreURL
 }
 
 func (a *App) GetSelfRestore() bool {
@@ -78,5 +93,8 @@ func (a *App) secondLaunch(data options.SecondInstanceData) {
 		runtime.WindowUnminimise(a.ctx)
 		activateWindow()
 		runtime.EventsEmit(a.ctx, resumedEvent)
+		if a.core != nil {
+			a.core.syncSoon()
+		}
 	}
 }

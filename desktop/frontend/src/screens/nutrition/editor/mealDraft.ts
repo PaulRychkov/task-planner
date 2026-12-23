@@ -3,8 +3,14 @@ import { atTime, clock } from '../../../wellness'
 import type { DishView, FoodHit, FoodItem, Meal, RecordRow } from '../../../wellness'
 import { kindByClock } from '../nutritionText'
 
+export interface Portion {
+  grams: number
+  nutrients: FoodItem['nutrients']
+}
+
 export interface EditItem extends FoodItem {
   uid: number
+  measured?: Portion
 }
 
 export interface MealDraft {
@@ -29,17 +35,18 @@ export function itemOfFood(food: FoodHit): FoodItem {
 }
 
 export function scale(item: EditItem, grams: number): EditItem {
-  if (item.grams <= 0) return { ...item, grams }
-  const k = grams / item.grams
-  const nutrients = Object.fromEntries(Object.entries(item.nutrients).map(([key, v]) => [key, Math.round(v * k * 100) / 100]))
-  return { ...item, grams, nutrients }
+  const measured = item.measured ?? (item.grams > 0 ? { grams: item.grams, nutrients: item.nutrients } : undefined)
+  if (!measured) return { ...item, grams }
+  const k = grams / measured.grams
+  const nutrients = Object.fromEntries(Object.entries(measured.nutrients).map(([key, v]) => [key, Math.round(v * k * 100) / 100]))
+  return { ...item, grams, nutrients, measured }
 }
 
 export function withNutrient(item: EditItem, key: string, value: number | undefined): EditItem {
   const nutrients = { ...item.nutrients }
   if (value === undefined) delete nutrients[key]
   else nutrients[key] = value
-  return { ...item, nutrients }
+  return { ...item, nutrients, measured: undefined }
 }
 
 export function draftOf(record: RecordRow<Meal> | undefined, preset: DishView | undefined, seed: FoodItem | undefined, date: string): MealDraft {

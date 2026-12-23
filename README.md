@@ -24,7 +24,8 @@ task-planner/
 │   ├── cmd/tasks/      entry point
 │   ├── internal/       config, handler, service, repository, models, kafka, syncer, wellness (sport, nutrition, body, goals)
 │   ├── migrations/     SQL migrations (golang-migrate, embedded)
-│   ├── mobile/         gomobile package: the service on SQLite for the phone
+│   ├── device/         the service on SQLite inside an app, with the exchange
+│   ├── mobile/         gomobile package: device for the phone
 │   └── Dockerfile      multi-stage build
 ├── desktop/            Wails v2 client
 │   ├── frontend/       React, TypeScript, Tailwind UI: calendar, tasks, sport, nutrition, goals, topics, statistics, app modes
@@ -63,7 +64,7 @@ cd desktop
 wails build
 ```
 
-The result is `build\bin\tasks-desktop.exe`. `--login` is the startup entry, `--keep-alive` starts the app hidden when it is not running and respects a full exit, `--exit` ends a running app. The mode is kept in `%APPDATA%\tasks-desktop`.
+The result is `build\bin\tasks-desktop.exe`. The app carries the backend inside: its data is in `%APPDATA%\tasks-desktop\tasks.db`, REST and MCP listen on `127.0.0.1:18081`, so every action is instant with any connection. With `TASKS_SYNC_URL` and `TASKS_SYNC_TOKEN` in `.env` next to the executable it exchanges changes with the server every 20 seconds and right after each change, exactly like the phone. `--login` is the startup entry, `--keep-alive` starts the app hidden when it is not running and respects a full exit, `--exit` ends a running app. The mode is kept in `%APPDATA%\tasks-desktop`.
 
 Android app (the toolchain lives in `%USERPROFILE%\android-tools`, nothing is installed system-wide):
 
@@ -86,14 +87,14 @@ The script builds the UI, binds the Go package into `tasks.aar` and assembles a 
 | TASKS_DB_PATH | tasks.db | SQLite file |
 | TASKS_KAFKA_BROKERS | localhost:9094 | comma-separated brokers |
 | TASKS_KAFKA_TOPIC | tasks.events | CloudEvents topic |
-| TASKS_TIMEZONE | Europe/Moscow | time zone of the user |
+| TASKS_TIMEZONE | Europe/Moscow | time zone of the user; the desktop and the phone use the zone of the device |
 | TASKS_WINDOW_DAYS | 60 | days of occurrences generated ahead |
 | TASKS_OUTBOX_INTERVAL_SECONDS | 5 | period of the outbox relay |
 | TASKS_SYNC_URL | empty | server to sync with, empty means no sync |
 | TASKS_SYNC_TOKEN | empty | bearer token of `/api/v1/sync` |
 | TASKS_SYNC_INTERVAL_SECONDS | 60 | period of the sync |
 
-The desktop client uses `http://localhost:8081`, or `TASKS_API_URL` when it is set.
+`TASKS_API_URL` turns the desktop app into a thin client of the given backend: it opens no database of its own.
 
 ## API
 
@@ -101,7 +102,7 @@ REST `/api/v1` (snake_case JSON, errors as `{"error":{"code","message"}}`): CRUD
 
 Sport, nutrition, body and goals are records with a kind, a date and a JSON body: `/records/{program|exercise|workout|meal|dish|body|goal|profile}` (list with `from`, `to`, `limit`; create, read, replace, delete). Summaries: `GET /sport/summary`, `/sport/exercises`, `/sport/types`, `POST /sport/measured` for a workout from a band, `GET /nutrition/overview?from&to`, `/nutrition/dishes?order=`, `/nutrition/catalog`, `/nutrition/foods?q=` (6800 foods by English or Russian name), `POST /nutrition/meals/{id}/verdict` with `lower`, `higher` or `right` for portions estimated by eye (the server publishes `meal.verdict`, the bot recounts the meal and learns from it), `GET /body`, `GET /goals`, `GET /days?from&to` for the calendar, `GET /features` and `PUT /features/{key}` for the checkboxes.
 
-Sync: `GET /api/v1/sync/changes?since=` returns the rows changed after the cursor, `POST /api/v1/sync/changes` takes the rows of a device. After an update that changed the local schema the app takes everything from the server once more, because its previous version skipped the rows it did not know. The latest `updated_at` wins and deletions travel as tombstones. `missed` is set automatically, so it never replaces a completed, skipped or moved occurrence, and a completion made offline replaces it. A device that is connected for the first time reads the server before it sends its own rows. While a server is set, the phone leaves generating and closing of occurrences to it.
+Sync: `GET /api/v1/sync/changes?since=` returns the rows that arrived at the server after the cursor (`received_at`, set by a trigger on every write, so a change made offline hours ago still reaches the other devices), `POST /api/v1/sync/changes` takes the rows of a device. After an update that changed the local schema the app takes everything from the server once more, because its previous version skipped the rows it did not know. The latest `updated_at` wins and deletions travel as tombstones. `missed` is set automatically, so it never replaces a completed, skipped or moved occurrence, and a completion made offline replaces it. A device that is connected for the first time reads the server before it sends its own rows. While a server is set, a device leaves generating and closing of occurrences to it. What was created, completed, skipped, moved or deleted on a device goes to the event outbox when it arrives, so subscribers see the same events as for a change made on the server. `GET /api/v1/link` on a device tells when the last exchange was and what prevents the next one.
 
 ## MCP
 

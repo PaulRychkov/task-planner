@@ -165,7 +165,7 @@ func (s *TaskService) Create(ctx context.Context, in TaskInput) (*models.Task, e
 		IsActive:                 true,
 		RequiresPomodoro:         true,
 		ActivityKind:             models.ActivityUseful,
-		Reschedulable:            in.RecurrenceKind == models.RecurrenceOnce || in.RecurrenceKind == models.RecurrenceSpacedRepetition,
+		Reschedulable:            reschedulableByDefault(in.RecurrenceKind),
 	}
 	applyEventFields(task, in)
 	if in.StartDate != nil {
@@ -233,6 +233,9 @@ func (s *TaskService) Update(ctx context.Context, id uuid.UUID, in TaskInput) (*
 		task.Title = in.Title
 		task.Description = in.Description
 		task.TopicID = in.TopicID
+		if in.RecurrenceKind != task.RecurrenceKind {
+			task.Reschedulable = reschedulableByDefault(in.RecurrenceKind)
+		}
 		task.RecurrenceKind = in.RecurrenceKind
 		task.RecurrenceParams = in.RecurrenceParams
 		if in.StartDate != nil {
@@ -284,17 +287,8 @@ func (s *TaskService) Update(ctx context.Context, id uuid.UUID, in TaskInput) (*
 		if err := emitTaskEvent(ctx, tx, "task.updated", task); err != nil {
 			return err
 		}
-		if task.Progress != prevProgress {
-			switch task.Progress {
-			case models.ProgressCompleted:
-				if err := emitTaskEvent(ctx, tx, "task.completed", task); err != nil {
-					return err
-				}
-			case models.ProgressCancelled:
-				if err := emitTaskEvent(ctx, tx, "task.cancelled", task); err != nil {
-					return err
-				}
-			}
+		if err := emitProgress(ctx, tx, prevProgress, task); err != nil {
+			return err
 		}
 		updated = task
 		return nil
@@ -405,17 +399,13 @@ func (s *TaskService) regenerate(ctx context.Context, tx repository.Store, task 
 		schedMap[sd.Date.String()] = sd
 	}
 
-	pendingStatus := models.OccurrencePending
-	pendings, err := tx.Occurrences().List(ctx, repository.OccurrenceFilter{
-		TaskID: &task.ID,
-		From:   &from,
-		Status: &pendingStatus,
-	})
+	pendings, err := replaceable(ctx, tx, task, from, len(sched) > 0)
 	if err != nil {
 		return err
 	}
 
 	var removedIDs []uuid.UUID
+	carried := 0
 	for i := range pendings {
 		p := pendings[i]
 		p.Task = nil
@@ -431,6 +421,9 @@ func (s *TaskService) regenerate(ctx context.Context, tx repository.Store, task 
 			continue
 		}
 		removedIDs = append(removedIDs, p.ID)
+		if task.RecurrenceKind == models.RecurrenceOnce {
+			carried += p.ProgressMinutes
+		}
 	}
 
 	if len(removedIDs) > 0 {
@@ -449,16 +442,41 @@ func (s *TaskService) regenerate(ctx context.Context, tx repository.Store, task 
 			continue
 		}
 		occ := &models.TaskOccurrence{
-			TaskID:     task.ID,
-			Date:       sd.Date,
-			Status:     models.OccurrencePending,
-			SeriesStep: sd.SeriesStep,
+			TaskID:          task.ID,
+			Date:            sd.Date,
+			Status:          models.OccurrencePending,
+			SeriesStep:      sd.SeriesStep,
+			ProgressMinutes: carried,
 		}
 		if _, err := tx.Occurrences().InsertIgnoreConflict(ctx, occ); err != nil {
 			return err
 		}
 	}
 	return s.supersedeStaleMissed(ctx, tx, task)
+}
+
+func replaceable(ctx context.Context, tx repository.Store, task *models.Task, from models.Date, scheduled bool) ([]models.TaskOccurrence, error) {
+	pending := models.OccurrencePending
+	filter := repository.OccurrenceFilter{TaskID: &task.ID, From: &from, Status: &pending}
+	if task.RecurrenceKind != models.RecurrenceOnce || !scheduled {
+		return tx.Occurrences().List(ctx, filter)
+	}
+	filter.From = nil
+	open, err := tx.Occurrences().List(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	missed := models.OccurrenceMissed
+	filter.Status = &missed
+	stale, err := tx.Occurrences().List(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	return append(open, stale...), nil
+}
+
+func reschedulableByDefault(kind models.RecurrenceKind) bool {
+	return kind == models.RecurrenceOnce || kind == models.RecurrenceSpacedRepetition
 }
 
 func (s *TaskService) supersedeStaleMissed(ctx context.Context, tx repository.Store, task *models.Task) error {
@@ -555,6 +573,10 @@ func (s *TaskService) RescheduleMissed(ctx context.Context, id uuid.UUID) (*Resc
 		}
 
 		task.StartDate = task.StartDate.AddDays(shift)
+		if task.Due != nil {
+			due := task.Due.AddDays(shift)
+			task.Due = &due
+		}
 		if err := tx.Tasks().Update(ctx, task); err != nil {
 			return err
 		}

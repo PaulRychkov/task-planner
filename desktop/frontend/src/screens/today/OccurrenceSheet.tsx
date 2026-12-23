@@ -1,4 +1,4 @@
-import { CalendarClock, Pencil, SkipForward } from 'lucide-react'
+import { CalendarClock, Pencil, RotateCcw, SkipForward } from 'lucide-react'
 import { relativeDay } from '../../lib/dates'
 import { describeRecurrence } from '../../lib/recurrence'
 import { duration } from '../../lib/format'
@@ -102,6 +102,14 @@ export function OccurrenceSheet({ occurrence, today, actions, onClose, onEdit }:
             title={occurrence.date > today ? 'Отложить на день' : 'Отложить на завтра'}
             leading={<CalendarClock size={20} aria-hidden />}
             onPress={close(() => actions.postpone(occurrence))}
+          />
+        )}
+        {(occurrence.status === 'completed' || occurrence.status === 'skipped') && (
+          <Row
+            testid="sheet-reopen"
+            title="Вернуть в невыполненные"
+            leading={<RotateCcw size={20} aria-hidden />}
+            onPress={close(() => actions.reopen(occurrence))}
           />
         )}
         {occurrence.status === 'pending' && (

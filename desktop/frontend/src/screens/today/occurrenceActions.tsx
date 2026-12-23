@@ -22,6 +22,7 @@ function postponedInput(task: Task, occurrence: Occurrence, target: string): Tas
 export interface OccurrenceActions {
   busy: boolean
   complete: (occurrence: Occurrence) => void
+  reopen: (occurrence: Occurrence) => void
   progress: (occurrence: Occurrence, minutes: number) => void
   skip: (occurrence: Occurrence) => void
   postpone: (occurrence: Occurrence) => void
@@ -33,7 +34,12 @@ export function useOccurrenceActions(): OccurrenceActions {
   const { run, busy } = useAction()
   const [skipping, setSkipping] = useState<Occurrence | null>(null)
 
-  const complete = (occurrence: Occurrence) => void run(() => api.completeOccurrence(occurrence.id), { fail: 'Не удалось отметить' })
+  const reopen = (occurrence: Occurrence) => void run(() => api.reopenOccurrence(occurrence.id), { fail: 'Не удалось вернуть' })
+
+  const complete = (occurrence: Occurrence) =>
+    occurrence.status === 'completed'
+      ? reopen(occurrence)
+      : void run(() => api.completeOccurrence(occurrence.id), { fail: 'Не удалось отметить' })
 
   const progress = (occurrence: Occurrence, minutes: number) =>
     void run(() => api.addProgress(occurrence.id, minutes), { fail: 'Не удалось записать время' })
@@ -80,9 +86,9 @@ export function useOccurrenceActions(): OccurrenceActions {
         { label: 'Не пропускать', variant: 'text', onSelect: () => setSkipping(null), testid: 'skip-cancel' },
       ]}
     >
-      Пропуск нельзя отменить.
+      Пропущенное можно вернуть из карточки дела.
     </Dialog>
   ) : null
 
-  return { busy, complete, progress, skip: setSkipping, postpone, moveOverdue, dialogs }
+  return { busy, complete, reopen, progress, skip: setSkipping, postpone, moveOverdue, dialogs }
 }

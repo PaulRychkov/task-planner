@@ -94,6 +94,16 @@ func emitOccurrenceSkipped(ctx context.Context, st repository.Store, o *models.T
 	})
 }
 
+func emitOccurrenceReopened(ctx context.Context, st repository.Store, o *models.TaskOccurrence, t *models.Task) error {
+	return emitEvent(ctx, st, "occurrence.reopened", AggregateOccurrence, o.ID, map[string]any{
+		"occurrence_id": o.ID,
+		"task_id":       o.TaskID,
+		"title":         t.Title,
+		"topic":         nullableTopicName(t),
+		"date":          o.Date,
+	})
+}
+
 func emitOccurrenceMissed(ctx context.Context, st repository.Store, o *models.TaskOccurrence, t *models.Task) error {
 	return emitEvent(ctx, st, "occurrence.missed", AggregateOccurrence, o.ID, map[string]any{
 		"occurrence_id": o.ID,

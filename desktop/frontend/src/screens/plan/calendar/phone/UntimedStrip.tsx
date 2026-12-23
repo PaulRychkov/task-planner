@@ -54,7 +54,7 @@ function TaskChip({ occurrence, live, onOpen, onComplete }: { occurrence: Occurr
           data-testid={live ? 'occurrence-done' : undefined}
           aria-label={completed ? `Выполнено: ${titleOf(occurrence)}` : `Выполнить: ${titleOf(occurrence)}`}
           aria-pressed={completed}
-          disabled={!open}
+          disabled={!(open || completed)}
           onClick={onComplete}
           className="flex h-11 w-11 shrink-0 items-center justify-center"
         >

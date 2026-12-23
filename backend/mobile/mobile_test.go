@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -11,13 +12,14 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
+	"github.com/PaulRychkov/task-planner/backend/device"
 	"github.com/PaulRychkov/task-planner/backend/internal/models"
 	"github.com/PaulRychkov/task-planner/backend/internal/syncer"
 )
 
 func openService(t *testing.T, dir string) *syncer.Service {
 	t.Helper()
-	db, sqlDB, err := openDB(dir)
+	db, sqlDB, err := device.OpenDB(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,14 +275,23 @@ func TestALongHistoryArrivesInPagesAndResumesAfterABreak(t *testing.T) {
 		}
 		return n
 	}
+	exchangedAt := func() time.Time {
+		return syncer.NewClient(phone, srv.URL, "", time.Hour, zap.NewNop()).Status(context.Background()).LastOK
+	}
 	if msg := SyncOnce(dir, srv.URL, ""); msg == "" {
 		t.Fatal("a broken page must be reported")
 	}
 	if n := count(); n != 200 {
 		t.Fatalf("%d rows kept after the break", n)
 	}
+	if at := exchangedAt(); !at.IsZero() {
+		t.Fatalf("half of the history is shown as an exchange of %s", at)
+	}
 	if msg := SyncOnce(dir, srv.URL, ""); msg != "" {
 		t.Fatal(msg)
+	}
+	if exchangedAt().IsZero() {
+		t.Fatal("the whole history has arrived and is still shown as loading")
 	}
 	if n := count(); n != days || largest != 100 || pages != 5 {
 		t.Fatalf("%d rows, largest page %d, %d requests", n, largest, pages)

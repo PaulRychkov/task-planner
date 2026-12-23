@@ -83,7 +83,7 @@ func run() error {
 	occs := service.NewOccurrenceService(store, clock, cfg.Location)
 	plans := service.NewPlanService(store, clock, cfg.Location)
 
-	syncSvc := &syncer.Service{DB: db, Log: log}
+	syncSvc := &syncer.Service{DB: db, Log: log, Hub: !cfg.DB.IsSQLite()}
 	h := handler.New(store, topics, tasks, occs, plans, clock, cfg.Location, log).
 		WithSync(syncSvc, cfg.SyncToken).
 		WithWellness(&wellness.Service{DB: db, Clock: clock, Loc: cfg.Location})

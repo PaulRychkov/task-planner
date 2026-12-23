@@ -210,6 +210,7 @@ type Topic struct {
 	IsArchived  bool       `json:"is_archived"`
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
+	ReceivedAt  time.Time  `gorm:"->;column:received_at" json:"-"`
 }
 
 func (Topic) TableName() string { return "topics" }
@@ -239,6 +240,7 @@ type Task struct {
 	IsActive                 bool              `json:"is_active"`
 	CreatedAt                time.Time         `json:"created_at"`
 	UpdatedAt                time.Time         `json:"updated_at"`
+	ReceivedAt               time.Time         `gorm:"->;column:received_at" json:"-"`
 	Topic                    *Topic            `gorm:"foreignKey:TopicID" json:"topic,omitempty"`
 }
 
@@ -260,10 +262,11 @@ func PriorityWeightPercent(priority int) int {
 }
 
 type SyncTombstone struct {
-	ID        uint      `gorm:"primaryKey;autoIncrement" json:"-"`
-	Table     string    `gorm:"column:table_name;not null" json:"table"`
-	RowID     uuid.UUID `gorm:"type:uuid;not null" json:"row_id"`
-	DeletedAt time.Time `gorm:"not null" json:"deleted_at"`
+	ID         uint      `gorm:"primaryKey;autoIncrement" json:"-"`
+	Table      string    `gorm:"column:table_name;not null" json:"table"`
+	RowID      uuid.UUID `gorm:"type:uuid;not null" json:"row_id"`
+	DeletedAt  time.Time `gorm:"not null" json:"deleted_at"`
+	ReceivedAt time.Time `gorm:"->;column:received_at" json:"-"`
 }
 
 func (SyncTombstone) TableName() string { return "sync_tombstones" }
@@ -293,6 +296,7 @@ type TaskOccurrence struct {
 	RescheduledTo   *Date            `gorm:"type:date" json:"rescheduled_to"`
 	CreatedAt       time.Time        `json:"created_at"`
 	UpdatedAt       time.Time        `json:"updated_at"`
+	ReceivedAt      time.Time        `gorm:"->;column:received_at" json:"-"`
 	Task            *Task            `gorm:"foreignKey:TaskID" json:"task,omitempty"`
 }
 

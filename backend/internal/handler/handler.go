@@ -34,6 +34,7 @@ type Handler struct {
 	syncToken string
 	static    fs.FS
 	wellness  *wellness.Service
+	link      func(context.Context) syncer.Status
 }
 
 func New(
@@ -64,6 +65,11 @@ func (h *Handler) WithSync(svc *syncer.Service, token string) *Handler {
 	return h
 }
 
+func (h *Handler) WithLink(status func(context.Context) syncer.Status) *Handler {
+	h.link = status
+	return h
+}
+
 func (h *Handler) WithStatic(static fs.FS) *Handler {
 	h.static = static
 	return h
@@ -85,6 +91,8 @@ func (h *Handler) Router() *gin.Engine {
 		sg.POST("/changes", h.syncApply)
 	}
 
+	api.GET("/link", h.linkStatus)
+
 	api.GET("/topics", h.listTopics)
 	api.POST("/topics", h.createTopic)
 	api.GET("/topics/:id", h.getTopic)
@@ -101,6 +109,7 @@ func (h *Handler) Router() *gin.Engine {
 	api.GET("/occurrences", h.listOccurrences)
 	api.POST("/occurrences/:id/complete", h.completeOccurrence)
 	api.POST("/occurrences/:id/skip", h.skipOccurrence)
+	api.POST("/occurrences/:id/reopen", h.reopenOccurrence)
 	api.POST("/occurrences/:id/progress", h.occurrenceProgress)
 
 	api.GET("/plans/:date", h.getPlan)

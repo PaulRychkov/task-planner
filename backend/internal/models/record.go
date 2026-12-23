@@ -19,13 +19,14 @@ const (
 )
 
 type Record struct {
-	ID        uuid.UUID  `gorm:"type:uuid;primaryKey" json:"id"`
-	Kind      string     `gorm:"not null" json:"kind"`
-	Date      *Date      `gorm:"type:date" json:"date"`
-	At        *time.Time `json:"at"`
-	Data      JSON       `gorm:"type:jsonb;not null" json:"data"`
-	CreatedAt time.Time  `json:"created_at"`
-	UpdatedAt time.Time  `json:"updated_at"`
+	ID         uuid.UUID  `gorm:"type:uuid;primaryKey" json:"id"`
+	Kind       string     `gorm:"not null" json:"kind"`
+	Date       *Date      `gorm:"type:date" json:"date"`
+	At         *time.Time `json:"at"`
+	Data       JSON       `gorm:"type:jsonb;not null" json:"data"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+	ReceivedAt time.Time  `gorm:"->;column:received_at" json:"-"`
 }
 
 func (Record) TableName() string { return "records" }

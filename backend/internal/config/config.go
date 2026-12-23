@@ -56,13 +56,10 @@ func (c DBConfig) DSN() string {
 }
 
 func Load() (Config, error) {
-	loadDotEnv(".env")
-	loadDotEnv("../.env")
+	LoadDotEnv(".env")
+	LoadDotEnv("../.env")
 
-	v := viper.New()
-	v.SetEnvPrefix("TASKS")
-	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
-	v.AutomaticEnv()
+	v := environment()
 
 	v.SetDefault("http_host", "")
 	v.SetDefault("http_port", 8081)
@@ -102,7 +99,7 @@ func Load() (Config, error) {
 		WindowDays:     v.GetInt("window_days"),
 		OutboxInterval: time.Duration(v.GetInt("outbox_interval_seconds")) * time.Second,
 		SyncToken:      v.GetString("sync_token"),
-		SyncURL:        strings.TrimRight(v.GetString("sync_url"), "/"),
+		SyncURL:        syncURL(v),
 		SyncInterval:   time.Duration(v.GetInt("sync_interval_seconds")) * time.Second,
 	}
 
@@ -119,6 +116,23 @@ func Load() (Config, error) {
 	return cfg, nil
 }
 
+func environment() *viper.Viper {
+	v := viper.New()
+	v.SetEnvPrefix("TASKS")
+	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	v.AutomaticEnv()
+	return v
+}
+
+func syncURL(v *viper.Viper) string {
+	return strings.TrimRight(v.GetString("sync_url"), "/")
+}
+
+func Sync() (url, token string) {
+	v := environment()
+	return syncURL(v), v.GetString("sync_token")
+}
+
 func splitList(s string) []string {
 	parts := strings.Split(s, ",")
 	out := make([]string, 0, len(parts))
@@ -130,7 +144,7 @@ func splitList(s string) []string {
 	return out
 }
 
-func loadDotEnv(path string) {
+func LoadDotEnv(path string) {
 	f, err := os.Open(path)
 	if err != nil {
 		return

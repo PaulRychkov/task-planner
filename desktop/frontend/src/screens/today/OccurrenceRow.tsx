@@ -42,7 +42,7 @@ export function DoneButton({ occurrence, onComplete, busy }: { occurrence: Occur
       data-testid="occurrence-done"
       aria-label={completed ? `Выполнено: ${titleOf(occurrence)}` : `Выполнить: ${titleOf(occurrence)}`}
       aria-pressed={completed}
-      disabled={!open || busy}
+      disabled={!(open || completed) || busy}
       onClick={onComplete}
       className="mr-1.5 flex h-12 w-12 shrink-0 items-center justify-center md:mr-3 md:h-9 md:w-9"
     >

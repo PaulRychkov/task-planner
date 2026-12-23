@@ -69,6 +69,19 @@ func (h *Handler) completeOccurrence(c *gin.Context) {
 	c.JSON(http.StatusOK, occ)
 }
 
+func (h *Handler) reopenOccurrence(c *gin.Context) {
+	id, ok := parseID(c)
+	if !ok {
+		return
+	}
+	occ, err := h.occs.Reopen(c.Request.Context(), id)
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, occ)
+}
+
 func (h *Handler) occurrenceProgress(c *gin.Context) {
 	id, ok := parseID(c)
 	if !ok {

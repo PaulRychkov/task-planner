@@ -54,9 +54,11 @@ function earliestOpen(occurrences: Occurrence[], today: string): Map<string, Occ
   return earliest
 }
 
+const fold = (text: string): string => text.toLowerCase().replace(/ё/g, 'е')
+
 const matches = (task: Task, filter: TaskFilter): boolean => {
-  const text = filter.query.trim().toLowerCase()
-  if (text && !task.title.toLowerCase().includes(text)) return false
+  const text = fold(filter.query.trim())
+  if (text && !fold(task.title).includes(text)) return false
   if (filter.topicIds && !(task.topic_id && filter.topicIds.has(task.topic_id))) return false
   return true
 }

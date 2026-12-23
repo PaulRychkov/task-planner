@@ -21,6 +21,7 @@ const (
 	pushCursor = "push_cursor"
 
 	pulledSchema = "pulled_schema"
+	firstLoading = "first_loading"
 
 	answerTimeout   = time.Minute
 	exchangeTimeout = 4 * time.Minute
@@ -51,6 +52,9 @@ func (c *Client) Status(ctx context.Context) Status {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	out := Status{URL: c.BaseURL, LastOK: c.Service.GetState(ctx, pullCursor)}
+	if !c.Service.GetState(ctx, firstLoading).IsZero() {
+		out.LastOK = time.Time{}
+	}
 	if c.lastErr != nil {
 		out.LastError = c.lastErr.Error()
 		out.Trouble = troubleOf(c.lastErr)
@@ -173,6 +177,9 @@ func (c *Client) pull(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if cursor.IsZero() {
+		c.Service.SetState(ctx, firstLoading, time.Now().UTC())
+	}
 	for {
 		changes, err := c.page(ctx, cursor)
 		if err != nil {
@@ -188,6 +195,9 @@ func (c *Client) pull(ctx context.Context) error {
 			c.Log.Info("sync pull ok", zap.Int("upserted", res.Upserted), zap.Int("deleted", res.Deleted), zap.Bool("more", changes.More))
 		}
 		if !changes.More {
+			if !c.Service.GetState(ctx, firstLoading).IsZero() {
+				c.Service.SetState(ctx, firstLoading, time.Time{})
+			}
 			return nil
 		}
 		c.http.CloseIdleConnections()

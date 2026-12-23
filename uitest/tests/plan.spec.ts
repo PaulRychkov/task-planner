@@ -118,6 +118,8 @@ test('tasks are grouped by urgency and filtered by name and topic', async ({ pag
 
   await page.getByTestId('task-search').fill('презент')
   await expect(page.getByTestId('task-row')).toHaveCount(1)
+  await page.getByTestId('task-search').fill('отчет')
+  await expect(page.getByTestId('task-row')).toHaveCount(1)
   await page.getByTestId('task-search').fill('')
   await page.getByTestId('task-topic-filter').selectOption({ label: 'Дом' })
   await expect(page.getByTestId('task-row')).toHaveCount(2)

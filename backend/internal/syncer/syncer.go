@@ -11,6 +11,8 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/PaulRychkov/task-planner/backend/internal/models"
+	"github.com/PaulRychkov/task-planner/backend/internal/repository"
+	"github.com/PaulRychkov/task-planner/backend/internal/service"
 	"github.com/PaulRychkov/task-planner/backend/internal/wellness"
 )
 
@@ -24,18 +26,21 @@ type Changes struct {
 	Tombstones  []models.SyncTombstone  `json:"tombstones"`
 }
 
-const recordsPerPage = 5
+const (
+	recordsPerPage = 5
+	settling       = 10 * time.Second
+)
 
 func (all Changes) empty() bool {
 	return len(all.Topics)+len(all.Tasks)+len(all.Occurrences)+len(all.Records)+len(all.Tombstones) == 0
 }
 
-func (all Changes) upTo(limit int) Changes {
+func (all Changes) upTo(limit int, by arrival) Changes {
 	if limit <= 0 {
 		return all
 	}
-	occurrence := func(o models.TaskOccurrence) time.Time { return o.UpdatedAt }
-	record := func(r models.Record) time.Time { return r.UpdatedAt }
+	occurrence := func(o models.TaskOccurrence) time.Time { return by.at(o.UpdatedAt, o.ReceivedAt) }
+	record := func(r models.Record) time.Time { return by.at(r.UpdatedAt, r.ReceivedAt) }
 	end, cut := pageEnd(all.Occurrences, limit, occurrence)
 	if at, more := pageEnd(all.Records, max(limit/recordsPerPage, 1), record); more && (!cut || at.Before(end)) {
 		end, cut = at, true
@@ -81,27 +86,64 @@ type ApplyResult struct {
 type Service struct {
 	DB  *gorm.DB
 	Log *zap.Logger
+	Hub bool
+}
+
+type arrival struct {
+	rows       string
+	tombstones string
+	received   bool
+}
+
+func (a arrival) at(updated, received time.Time) time.Time {
+	if a.received {
+		return received
+	}
+	return updated
+}
+
+func (s *Service) order() arrival {
+	if s.Hub {
+		return arrival{rows: "received_at", tombstones: "received_at", received: true}
+	}
+	return arrival{rows: "updated_at", tombstones: "deleted_at"}
+}
+
+func (s *Service) settledAt(ctx context.Context) (time.Time, error) {
+	if !s.Hub {
+		return time.Now().UTC(), nil
+	}
+	var now time.Time
+	if err := s.DB.WithContext(ctx).Raw("SELECT clock_timestamp()").Scan(&now).Error; err != nil {
+		return time.Time{}, fmt.Errorf("clock of the hub: %w", err)
+	}
+	return now.UTC().Add(-settling), nil
 }
 
 func (s *Service) Collect(ctx context.Context, since time.Time, limit int) (Changes, error) {
-	out := Changes{ServerTime: time.Now().UTC()}
-	db := s.DB.WithContext(ctx)
-	if err := db.Where("updated_at > ?", since).Order("updated_at").Find(&out.Topics).Error; err != nil {
+	settled, err := s.settledAt(ctx)
+	if err != nil {
+		return Changes{}, err
+	}
+	out := Changes{ServerTime: settled}
+	by := s.order()
+	changed := func() *gorm.DB { return s.DB.WithContext(ctx).Where(by.rows+" > ?", since).Order(by.rows) }
+	if err := changed().Find(&out.Topics).Error; err != nil {
 		return out, fmt.Errorf("collect topics: %w", err)
 	}
-	if err := db.Where("updated_at > ?", since).Order("updated_at").Find(&out.Tasks).Error; err != nil {
+	if err := changed().Find(&out.Tasks).Error; err != nil {
 		return out, fmt.Errorf("collect tasks: %w", err)
 	}
-	if err := db.Where("updated_at > ?", since).Order("updated_at").Find(&out.Occurrences).Error; err != nil {
+	if err := changed().Find(&out.Occurrences).Error; err != nil {
 		return out, fmt.Errorf("collect occurrences: %w", err)
 	}
-	if err := db.Where("updated_at > ?", since).Order("updated_at").Find(&out.Records).Error; err != nil {
+	if err := changed().Find(&out.Records).Error; err != nil {
 		return out, fmt.Errorf("collect records: %w", err)
 	}
-	if err := db.Where("deleted_at > ?", since).Order("deleted_at").Find(&out.Tombstones).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where(by.tombstones+" > ?", since).Order(by.tombstones).Find(&out.Tombstones).Error; err != nil {
 		return out, fmt.Errorf("collect tombstones: %w", err)
 	}
-	return out.upTo(limit), nil
+	return out.upTo(limit, by), nil
 }
 
 func (s *Service) Apply(ctx context.Context, in Changes, fromDevice bool) (ApplyResult, error) {
@@ -112,7 +154,7 @@ func (s *Service) Apply(ctx context.Context, in Changes, fromDevice bool) (Apply
 		s.applyTopic(db, &topics[i], &res)
 	}
 	for i := range in.Tasks {
-		s.applyTask(db, &in.Tasks[i], &res)
+		s.applyTask(db, &in.Tasks[i], fromDevice, &res)
 	}
 	for i := range in.Occurrences {
 		s.applyOccurrence(db, &in.Occurrences[i], fromDevice, &res)
@@ -124,6 +166,10 @@ func (s *Service) Apply(ctx context.Context, in Changes, fromDevice bool) (Apply
 		s.applyTombstone(db, in.Tombstones[i], fromDevice, &res)
 	}
 	return res, nil
+}
+
+func newer(in, stored time.Time) bool {
+	return in.Truncate(time.Microsecond).After(stored.Truncate(time.Microsecond))
 }
 
 func parentsFirst(topics []models.Topic) []models.Topic {
@@ -160,7 +206,7 @@ func (s *Service) applyTopic(db *gorm.DB, in *models.Topic, res *ApplyResult) {
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		if createErr := db.Session(&gorm.Session{SkipHooks: true}).Create(in).Error; createErr != nil {
 			var byName models.Topic
-			if db.Where("name = ?", in.Name).First(&byName).Error == nil && in.UpdatedAt.After(byName.UpdatedAt) {
+			if db.Where("name = ?", in.Name).First(&byName).Error == nil && newer(in.UpdatedAt, byName.UpdatedAt) {
 				s.updateAll(db, &models.Topic{}, byName.ID, in, res)
 				return
 			}
@@ -171,17 +217,19 @@ func (s *Service) applyTopic(db *gorm.DB, in *models.Topic, res *ApplyResult) {
 		res.Upserted++
 	case err != nil:
 		res.Skipped++
-	case in.UpdatedAt.After(existing.UpdatedAt):
+	case newer(in.UpdatedAt, existing.UpdatedAt):
 		s.updateAll(db, &models.Topic{}, in.ID, in, res)
 	default:
 		res.Skipped++
 	}
 }
 
-func (s *Service) applyTask(db *gorm.DB, in *models.Task, res *ApplyResult) {
+func (s *Service) applyTask(db *gorm.DB, in *models.Task, fromDevice bool, res *ApplyResult) {
 	in.Topic = nil
+	var before *models.Task
 	var existing models.Task
 	err := db.Where("id = ?", in.ID).First(&existing).Error
+	upserted := res.Upserted
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		if createErr := db.Session(&gorm.Session{SkipHooks: true}).Omit("Topic").Create(in).Error; createErr != nil {
@@ -192,10 +240,22 @@ func (s *Service) applyTask(db *gorm.DB, in *models.Task, res *ApplyResult) {
 		res.Upserted++
 	case err != nil:
 		res.Skipped++
-	case in.UpdatedAt.After(existing.UpdatedAt):
+	case newer(in.UpdatedAt, existing.UpdatedAt):
+		before = &existing
 		s.updateAll(db, &models.Task{}, in.ID, in, res)
 	default:
 		res.Skipped++
+	}
+	if fromDevice && res.Upserted > upserted {
+		s.announce("task", in.ID, func(ctx context.Context, store repository.Store) error {
+			return service.AnnounceTask(ctx, store, before, in.ID)
+		})
+	}
+}
+
+func (s *Service) announce(kind string, id uuid.UUID, tell func(context.Context, repository.Store) error) {
+	if err := tell(context.Background(), repository.NewGormStore(s.DB)); err != nil {
+		s.Log.Warn("sync: событие об изменении с устройства не записано", zap.String("kind", kind), zap.String("id", id.String()), zap.Error(err))
 	}
 }
 
@@ -213,7 +273,7 @@ func (s *Service) applyRecord(db *gorm.DB, in *models.Record, fromDevice bool, r
 		res.Upserted++
 	case err != nil:
 		res.Skipped++
-	case in.UpdatedAt.After(existing.UpdatedAt):
+	case newer(in.UpdatedAt, existing.UpdatedAt):
 		s.updateAll(db, &models.Record{}, in.ID, in, res)
 	default:
 		res.Skipped++
@@ -241,49 +301,65 @@ func replaces(in, existing *models.TaskOccurrence, fromDevice bool) bool {
 		in.UpdatedAt = time.Now().UTC()
 		return true
 	}
-	return in.UpdatedAt.After(existing.UpdatedAt)
+	return newer(in.UpdatedAt, existing.UpdatedAt)
 }
 
 func (s *Service) applyOccurrence(db *gorm.DB, in *models.TaskOccurrence, fromDevice bool, res *ApplyResult) {
 	in.Task = nil
-	var existing models.TaskOccurrence
-	err := db.Where("id = ?", in.ID).First(&existing).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		err = db.Where("task_id = ? AND date = ?", in.TaskID, in.Date).First(&existing).Error
-		if err == nil {
-			if replaces(in, &existing, fromDevice) {
-				s.updateAllExceptID(db, &models.TaskOccurrence{}, existing.ID, in, res)
-			} else {
-				res.Skipped++
-			}
-			return
-		}
-		if createErr := db.Session(&gorm.Session{SkipHooks: true}).Omit("Task").Create(in).Error; createErr != nil {
-			s.Log.Warn("sync: вхождение не применено", zap.String("id", in.ID.String()), zap.Error(createErr))
-			res.Skipped++
-			return
-		}
-		res.Upserted++
-		return
-	}
+	before, err := s.storedOccurrence(db, in)
 	if err != nil {
 		res.Skipped++
 		return
 	}
-	if replaces(in, &existing, fromDevice) {
-		s.updateAll(db, &models.TaskOccurrence{}, in.ID, in, res)
-	} else {
+	upserted := res.Upserted
+	id := in.ID
+	switch {
+	case before == nil:
+		if err := db.Session(&gorm.Session{SkipHooks: true}).Omit("Task").Create(in).Error; err != nil {
+			s.Log.Warn("sync: вхождение не применено", zap.String("id", in.ID.String()), zap.Error(err))
+			res.Skipped++
+			return
+		}
+		res.Upserted++
+	case replaces(in, before, fromDevice):
+		id = before.ID
+		s.updateAll(db, &models.TaskOccurrence{}, id, in, res)
+	default:
 		res.Skipped++
+	}
+	if fromDevice && res.Upserted > upserted {
+		s.announce("occurrence", id, func(ctx context.Context, store repository.Store) error {
+			return service.AnnounceOccurrence(ctx, store, before, id)
+		})
 	}
 }
 
-func (s *Service) applyTombstone(db *gorm.DB, ts models.SyncTombstone, record bool, res *ApplyResult) {
+func (s *Service) storedOccurrence(db *gorm.DB, in *models.TaskOccurrence) (*models.TaskOccurrence, error) {
+	var existing models.TaskOccurrence
+	err := db.Where("id = ?", in.ID).First(&existing).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		err = db.Where("task_id = ? AND date = ?", in.TaskID, in.Date).First(&existing).Error
+	}
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		return nil, nil
+	case err != nil:
+		return nil, fmt.Errorf("stored occurrence %s: %w", in.ID, err)
+	}
+	return &existing, nil
+}
+
+func (s *Service) applyTombstone(db *gorm.DB, ts models.SyncTombstone, fromDevice bool, res *ApplyResult) {
 	var model any
+	var task *models.Task
 	switch ts.Table {
 	case "topics":
 		model = &models.Topic{}
 	case "tasks":
 		model = &models.Task{}
+		if fromDevice {
+			task, _ = repository.NewGormStore(s.DB).Tasks().Get(context.Background(), ts.RowID)
+		}
 	case "task_occurrences":
 		model = &models.TaskOccurrence{}
 	case "records":
@@ -300,8 +376,13 @@ func (s *Service) applyTombstone(db *gorm.DB, ts models.SyncTombstone, record bo
 	}
 	if q.RowsAffected > 0 {
 		res.Deleted++
+		if task != nil {
+			s.announce("task", task.ID, func(ctx context.Context, store repository.Store) error {
+				return service.AnnounceTaskRemoved(ctx, store, task)
+			})
+		}
 	}
-	if record {
+	if fromDevice {
 		if err := db.Create(&models.SyncTombstone{Table: ts.Table, RowID: ts.RowID, DeletedAt: ts.DeletedAt}).Error; err != nil {
 			s.Log.Warn("sync: томбстоун не записан", zap.Error(err))
 		}
@@ -318,10 +399,6 @@ func (s *Service) updateAll(db *gorm.DB, model any, id uuid.UUID, in any, res *A
 		return
 	}
 	res.Upserted++
-}
-
-func (s *Service) updateAllExceptID(db *gorm.DB, model any, keepID uuid.UUID, in any, res *ApplyResult) {
-	s.updateAll(db, model, keepID, in, res)
 }
 
 func (s *Service) GetState(ctx context.Context, key string) time.Time {
