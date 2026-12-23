@@ -9,7 +9,8 @@ interface Stored {
   draft: Partial<TaskDraft>
 }
 
-const keyFor = (task: Task | null) => `draft:task:${task?.id ?? 'new'}`
+const keyFor = (task: Task | null, date: string, start?: number) =>
+  `draft:task:${task?.id ?? (start === undefined ? 'new' : `new:${date}:${start}`)}`
 
 function readStored(key: string): Partial<TaskDraft> | null {
   try {
@@ -20,9 +21,9 @@ function readStored(key: string): Partial<TaskDraft> | null {
   }
 }
 
-export function useTaskDraft(task: Task | null, date: string) {
-  const key = keyFor(task)
-  const [initial] = useState(() => draftFromTask(task, date))
+export function useTaskDraft(task: Task | null, date: string, start?: number) {
+  const key = keyFor(task, date, start)
+  const [initial] = useState(() => draftFromTask(task, date, start))
   const stored = useMemo(() => readStored(key), [key])
   const [draft, setDraft] = useState<TaskDraft>(() => (stored ? normalizeDraft(stored, initial) : initial))
   const [restored, setRestored] = useState(stored !== null)

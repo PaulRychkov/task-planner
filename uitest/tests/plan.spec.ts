@@ -20,7 +20,8 @@ async function openRow(page: Page, title: string) {
   await expect(page.getByTestId('occurrence-sheet')).toBeVisible()
 }
 
-test('a busy day is one dot in the grid and the whole list under it', async ({ page, request }) => {
+test('a busy day is marked in the month and its whole list stands beside it', async ({ page, request }) => {
+  test.skip(isPhone(page), 'desktop only')
   for (let i = 0; i < 6; i++) await seedTask(request, { title: `Дело номер ${i + 1}`, time: `${9 + i}:00` })
   await page.goto('/')
   await openPlan(page, 'calendar')
@@ -33,6 +34,7 @@ test('a busy day is one dot in the grid and the whole list under it', async ({ p
 })
 
 test('a day is chosen with a tap and its tasks are completed, skipped or postponed there', async ({ page, request }) => {
+  test.skip(isPhone(page), 'desktop only')
   await seedTask(request, { title: 'Сделать зарядку', shift: 1, time: '07:00' })
   await seedTask(request, { title: 'Купить подарок', shift: 1 })
   await seedTask(request, { title: 'Отправить документы', shift: 1 })
@@ -55,37 +57,6 @@ test('a day is chosen with a tap and its tasks are completed, skipped or postpon
   await expect(row(page, 'Отправить документы')).toHaveCount(0)
   await (await cellOf(page, 2)).click()
   await expect(row(page, 'Отправить документы')).toBeVisible()
-})
-
-test('on the phone the week is a strip of days, the month opens from the title and the header stays in one row', async ({ page, request }) => {
-  test.skip(!isPhone(page), 'phone only')
-  await seedTask(request, { title: 'Дело на неделе' })
-  await page.goto('/')
-  await openPlan(page, 'calendar')
-  const view = page.getByTestId('calendar-view')
-  await expect(page.getByTestId('week-strip')).toBeVisible()
-  await expect(view).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.getByTestId('calendar-title')).toHaveText(/^(\d{1,2}–\d{1,2} [а-я]+|\d{1,2} [а-я]+ – \d{1,2} [а-я]+)$/)
-  await expect(row(page, 'Дело на неделе')).toBeVisible()
-  const week = await page.getByTestId('calendar-title').innerText()
-  await page.getByTestId('calendar-next').click()
-  await expect(page.getByTestId('calendar-title')).not.toHaveText(week)
-  await page.getByTestId('calendar-today').click()
-  await expect(page.getByTestId('calendar-title')).toHaveText(week)
-  const header = await page.getByTestId('calendar-title').boundingBox()
-  for (const id of ['calendar-view', 'calendar-prev', 'calendar-next']) {
-    const box = await page.getByTestId(id).boundingBox()
-    expect(Math.abs(box!.y + box!.height / 2 - (header!.y + header!.height / 2))).toBeLessThan(8)
-  }
-  await shot(page, 'plan-week')
-  await view.click()
-  await expect(view).toHaveAttribute('aria-expanded', 'true')
-  await expect(page.getByTestId('week-strip')).toHaveCount(0)
-  await expect(page.getByTestId(`cell-${day()}`)).toBeVisible()
-  await expect(row(page, 'Дело на неделе')).toBeVisible()
-  await shot(page, 'plan-month-phone')
-  await view.click()
-  await expect(page.getByTestId('week-strip')).toBeVisible()
 })
 
 test('the week shows real time blocks, overlapping events side by side and a line for now', async ({ page, request }) => {
@@ -193,6 +164,7 @@ test('an event shorter than two lines of text shows one line and is never cut in
 })
 
 test('routines never mark the month, one-off tasks do, and a day panel sorts routines into goals and schedule', async ({ page, request }) => {
+  test.skip(isPhone(page), 'desktop only')
   for (const [i, title] of ['Сборы в зал', 'Зал', 'Дорога из зала'].entries()) await seedTask(request, { title, kind: 'daily', time: `0${6 + i}:40`, duration: 30 })
   await seedTask(request, { title: 'Английский', kind: 'daily', effort: 60 })
   await seedTask(request, { title: 'Сдать декларацию', shift: 2 })

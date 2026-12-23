@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { day, openPlan, openSection, pressBack, save, shot } from './helpers'
+import { day, isPhone, openPlan, openSection, pressBack, save, shot } from './helpers'
 
 test.beforeEach(async ({ request }) => {
   expect((await request.post('/__test/reset')).ok()).toBeTruthy()
@@ -33,10 +33,14 @@ test('the back button closes the upper window, then returns to Today, and only t
   await openPlan(page, 'calendar')
   await page.getByTestId(`cell-${day()}`).click()
   await page.getByTestId('day-records').getByTestId('workout-card').click()
-  const editor = page.getByRole('dialog')
+  const editor = page.getByTestId('workout-editor')
   await expect(editor).toBeVisible()
   expect(await pressBack(page)).toBe(true)
   await expect(editor).toHaveCount(0)
+  if (isPhone(page)) {
+    expect(await pressBack(page)).toBe(true)
+    await expect(page.getByTestId('day-sheet')).toHaveCount(0)
+  }
   await expect(page.getByTestId('plan-screen')).toBeVisible()
   expect(await pressBack(page)).toBe(true)
   await expect(page.getByTestId('today-screen')).toBeVisible()
@@ -54,8 +58,9 @@ test('a day says nothing about workouts and food until they are read', async ({ 
     await route.continue()
   })
   await openPlan(page, 'calendar')
+  if (isPhone(page)) await page.getByTestId(`cell-${day()}`).click()
   const records = page.getByTestId('day-records')
-  await expect(page.getByTestId('day-panel')).toBeVisible()
+  await expect(page.getByTestId(isPhone(page) ? 'day-sheet' : 'day-panel')).toBeVisible()
   await expect(records).not.toContainText('Тренировки не было')
   await expect(records).not.toContainText('Еда не записана')
   release()

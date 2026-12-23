@@ -3,7 +3,6 @@ import { isOpen, timeLabel, titleOf } from '../../../lib/occurrences'
 import type { Occurrence } from '../../../types'
 import { cn } from '../../../ui'
 import type { DaySummary } from '../../../wellness'
-import { DayMarker } from './DayMarker'
 import { dayLabel, dayMark, notable } from './marks'
 
 interface MonthGridProps {
@@ -13,7 +12,6 @@ interface MonthGridProps {
   today: string
   byDate: Map<string, Occurrence[]>
   daySummaries: Map<string, DaySummary>
-  desktop: boolean
   onSelect: (date: string) => void
 }
 
@@ -32,7 +30,7 @@ function Lines({ items, summary }: { items: Occurrence[]; summary?: DaySummary }
   ]
   const shown = lines.slice(0, MAX_LINES)
   return (
-    <span className="mt-1 hidden w-full min-w-0 flex-col gap-0.5 md:flex">
+    <span className="mt-1 flex w-full min-w-0 flex-col gap-0.5">
       {shown.map((line) => (
         <span
           key={line.key}
@@ -46,7 +44,7 @@ function Lines({ items, summary }: { items: Occurrence[]; summary?: DaySummary }
   )
 }
 
-export function MonthGrid({ grid, anchor, selected, today, byDate, daySummaries, desktop, onSelect }: MonthGridProps) {
+export function MonthGrid({ grid, anchor, selected, today, byDate, daySummaries, onSelect }: MonthGridProps) {
   return (
     <div data-testid="month-grid" role="group" aria-label="Месяц">
       <div className="grid grid-cols-7 border-b border-hairline">
@@ -60,36 +58,32 @@ export function MonthGrid({ grid, anchor, selected, today, byDate, daySummaries,
         {grid.map((date) => {
           const items = byDate.get(date) ?? []
           const summary = daySummaries.get(date)
-          const mark = dayMark(items, summary)
           const isToday = date === today
           const isSelected = date === selected
-          const inMonth = sameMonth(date, anchor)
           return (
             <button
               key={date}
               type="button"
               data-testid={`cell-${date}`}
-              data-state={mark}
+              data-state={dayMark(items, summary)}
               aria-label={dayLabel(date, items)}
               aria-pressed={isSelected}
               aria-current={isToday ? 'date' : undefined}
               onClick={() => onSelect(date)}
               className={cn(
-                'flex min-h-12 flex-col items-center border-b border-hairline px-0.5 pb-1 pt-1 transition-colors md:min-h-[112px] md:items-stretch md:border-r md:px-1.5 md:pt-1.5',
-                isSelected && 'bg-tint',
-                !isSelected && 'hover:bg-fill',
+                'flex min-h-[112px] flex-col items-stretch border-b border-r border-hairline px-1.5 pb-1 pt-1.5 transition-colors',
+                isSelected ? 'bg-tint' : 'hover:bg-fill',
               )}
             >
               <span
                 className={cn(
-                  'flex h-8 w-8 items-center justify-center rounded-full text-body tabular-nums md:h-7 md:w-7',
-                  isToday ? 'bg-accent font-semibold text-white' : inMonth ? 'text-ink' : 'text-muted',
+                  'flex h-7 w-7 items-center justify-center self-center rounded-full text-body tabular-nums',
+                  isToday ? 'bg-accent font-semibold text-white' : sameMonth(date, anchor) ? 'text-ink' : 'text-muted',
                 )}
               >
                 {fromISO(date).getDate()}
               </span>
-              {!desktop && <DayMarker mark={mark} />}
-              {desktop && <Lines items={items} summary={summary} />}
+              <Lines items={items} summary={summary} />
             </button>
           )
         })}

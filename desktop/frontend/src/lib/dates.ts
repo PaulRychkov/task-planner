@@ -36,6 +36,10 @@ export function monthGrid(anchor: string): string[] {
   return cells
 }
 
+export function startOfMonth(s: string): string {
+  return `${s.slice(0, 7)}-01`
+}
+
 export function sameMonth(a: string, b: string): boolean {
   return a.slice(0, 7) === b.slice(0, 7)
 }

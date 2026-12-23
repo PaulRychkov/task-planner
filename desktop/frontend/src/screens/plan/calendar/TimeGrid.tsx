@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
-import { WEEKDAYS_SHORT, fromISO, minutesToTime, nowMinutes } from '../../../lib/dates'
-import { placeSpans } from '../../../lib/overlap'
+import { WEEKDAYS_SHORT, fromISO } from '../../../lib/dates'
 import { duration } from '../../../lib/format'
-import { goalMinutes, isGoal, isOpen, isTimed, startOf, titleOf } from '../../../lib/occurrences'
+import { durationOf, goalMinutes, isGoal, isOpen, isTimed, startOf, titleOf } from '../../../lib/occurrences'
+import { useNowMinutes } from '../../../lib/useToday'
 import type { Occurrence } from '../../../types'
 import { cn } from '../../../ui'
-import { useFittingLines } from './useFittingLines'
+import { HourColumn } from './grid/HourColumn'
+import { HourGutter } from './grid/HourGutter'
+import { SLOT_MINUTES, useLineHeight, type GridScale } from './grid/scale'
 
 interface TimeGridProps {
   dates: string[]
@@ -15,55 +16,13 @@ interface TimeGridProps {
 }
 
 const HOUR_PX = 56
-const MIN_BLOCK_MINUTES = 30
-const DEFAULT_MINUTES = 30
 const FIRST_HOUR = 6
 const LAST_HOUR = 22
 
-const endOf = (o: Occurrence): number => startOf(o)! + Math.max(MIN_BLOCK_MINUTES, o.task?.estimated_duration_minutes ?? DEFAULT_MINUTES)
-
 function hourRange(timed: Occurrence[]): { first: number; last: number } {
   const starts = timed.map((o) => Math.floor(startOf(o)! / 60))
-  const ends = timed.map((o) => Math.min(24, Math.ceil(endOf(o) / 60)))
+  const ends = timed.map((o) => Math.min(24, Math.ceil((startOf(o)! + Math.max(SLOT_MINUTES, durationOf(o))) / 60)))
   return { first: Math.min(FIRST_HOUR, ...starts), last: Math.max(LAST_HOUR, ...ends) }
-}
-
-function useNow(): number {
-  const [now, setNow] = useState(nowMinutes)
-  useEffect(() => {
-    const timer = setInterval(() => setNow(nowMinutes()), 30000)
-    return () => clearInterval(timer)
-  }, [])
-  return now
-}
-
-function Block({ occurrence, column, columns, first, onOpen }: { occurrence: Occurrence; column: number; columns: number; first: number; onOpen: () => void }) {
-  const start = startOf(occurrence)!
-  const open = isOpen(occurrence)
-  const height = ((endOf(occurrence) - start) / 60) * HOUR_PX - 2
-  const [ref, lines] = useFittingLines(height)
-  return (
-    <button
-      ref={ref}
-      type="button"
-      data-testid="time-block"
-      onClick={onOpen}
-      className={cn(
-        'absolute overflow-hidden rounded-lg border-l-4 px-1.5 py-1 text-left text-caption',
-        open ? 'border-bright bg-tint text-ink' : 'border-hairline bg-fill text-ink2',
-      )}
-      style={{
-        top: ((start - first * 60) / 60) * HOUR_PX,
-        height,
-        left: `calc(${(column / columns) * 100}% + 1px)`,
-        width: `calc(${100 / columns}% - 2px)`,
-      }}
-    >
-      <span className="overflow-hidden break-words font-medium" style={{ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines }}>
-        <span className="font-normal tabular-nums">{minutesToTime(start)}</span> {titleOf(occurrence)}
-      </span>
-    </button>
-  )
 }
 
 function UntimedChips({ items, onOpen }: { items: Occurrence[]; onOpen: (occurrence: Occurrence) => void }) {
@@ -97,11 +56,11 @@ function UntimedChips({ items, onOpen }: { items: Occurrence[]; onOpen: (occurre
 }
 
 export function TimeGrid({ dates, today, byDate, onOpen }: TimeGridProps) {
-  const now = useNow()
+  const now = useNowMinutes()
+  const linePx = useLineHeight()
   const timedByDate = new Map(dates.map((date) => [date, (byDate.get(date) ?? []).filter(isTimed)]))
   const { first, last } = hourRange([...timedByDate.values()].flat())
-  const hours = Array.from({ length: last - first }, (_, i) => first + i)
-  const height = (last - first) * HOUR_PX
+  const scale: GridScale = { hourPx: HOUR_PX, linePx, first, last, shortestMinutes: SLOT_MINUTES }
   const cols = { gridTemplateColumns: `3rem repeat(${dates.length}, minmax(0, 1fr))` }
   const todayShown = dates.includes(today) && now >= first * 60 && now <= last * 60
 
@@ -117,39 +76,11 @@ export function TimeGrid({ dates, today, byDate, onOpen }: TimeGridProps) {
           </div>
         ))}
       </div>
-      <div className="relative grid" style={{ ...cols, height }}>
-        <div className="relative">
-          {hours.map((hour) => (
-            <span key={hour} className="absolute right-2 -translate-y-1/2 text-caption tabular-nums text-muted" style={{ top: (hour - first) * HOUR_PX, display: hour === first ? 'none' : undefined }}>
-              {String(hour).padStart(2, '0')}:00
-            </span>
-          ))}
-        </div>
-        {dates.map((date) => {
-          const timed = timedByDate.get(date) ?? []
-          const placed = placeSpans(timed.map((o) => ({ id: o.id, start: startOf(o)!, end: endOf(o) })))
-          return (
-            <div key={date} className="relative border-l border-hairline" data-testid={`time-column-${date}`}>
-              {hours.slice(1).map((hour) => (
-                <span key={hour} className="absolute inset-x-0 border-t border-hairline" style={{ top: (hour - first) * HOUR_PX }} aria-hidden />
-              ))}
-              {placed.map((p) => {
-                const occurrence = timed.find((o) => o.id === p.id)!
-                return <Block key={p.id} occurrence={occurrence} column={p.column} columns={p.columns} first={first} onOpen={() => onOpen(occurrence)} />
-              })}
-            </div>
-          )
-        })}
-        {todayShown && (
-          <span
-            data-testid="now-line"
-            aria-hidden
-            className="pointer-events-none absolute right-0 z-10 h-0.5 bg-accent"
-            style={{ top: ((now - first * 60) / 60) * HOUR_PX, left: '3rem' }}
-          >
-            <span className="absolute -left-1 -top-[3px] h-2 w-2 rounded-full bg-accent" />
-          </span>
-        )}
+      <div className="flex">
+        <HourGutter scale={scale} marker={todayShown ? now : null} />
+        {dates.map((date) => (
+          <HourColumn key={date} date={date} today={today} now={now} items={timedByDate.get(date) ?? []} scale={scale} compact live onOpen={onOpen} />
+        ))}
       </div>
     </div>
   )

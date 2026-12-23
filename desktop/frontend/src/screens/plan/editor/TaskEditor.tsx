@@ -16,12 +16,13 @@ import { useTaskDraft } from './useTaskDraft'
 interface TaskEditorProps {
   task: Task | null
   date: string
+  start?: number
   topics: Topic[]
   onClose: () => void
 }
 
-export function TaskEditor({ task, date, topics, onClose }: TaskEditorProps) {
-  const { draft, change, dirty, restored, reset, forget } = useTaskDraft(task, date)
+export function TaskEditor({ task, date, start, topics, onClose }: TaskEditorProps) {
+  const { draft, change, dirty, restored, reset, forget } = useTaskDraft(task, date, start)
   const { run, busy } = useAction()
   const [errors, setErrors] = useState<DraftErrors>({})
   const [deleting, setDeleting] = useState(false)

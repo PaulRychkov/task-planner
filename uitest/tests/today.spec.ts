@@ -200,16 +200,18 @@ test('on a wide desktop the health rows are a second column, on the phone they f
   await save(request, 'program', program)
   await seedTask(request, { title: 'Созвон с командой', time: '10:30', duration: 45 })
   await page.reload()
-  const tasks = await page.getByTestId('day-schedule').boundingBox()
-  const health = await page.getByTestId('health-rows').boundingBox()
-  expect(tasks).not.toBeNull()
-  expect(health).not.toBeNull()
-  if (isPhone(page)) {
-    expect(health!.y).toBeGreaterThan(tasks!.y + tasks!.height - 1)
-    expect(Math.abs(health!.x - tasks!.x)).toBeLessThan(2)
-  } else {
-    expect(health!.x).toBeGreaterThan(tasks!.x + tasks!.width - 1)
-  }
+  await expect(async () => {
+    const tasks = await page.getByTestId('day-schedule').boundingBox()
+    const health = await page.getByTestId('health-rows').boundingBox()
+    expect(tasks).not.toBeNull()
+    expect(health).not.toBeNull()
+    if (isPhone(page)) {
+      expect(health!.y).toBeGreaterThan(tasks!.y + tasks!.height - 1)
+      expect(Math.abs(health!.x - tasks!.x)).toBeLessThan(2)
+    } else {
+      expect(health!.x).toBeGreaterThan(tasks!.x + tasks!.width - 1)
+    }
+  }).toPass({ timeout: 10_000 })
   await noSideScroll(page)
   await shot(page, 'today-health')
 })

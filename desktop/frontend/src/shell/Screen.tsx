@@ -14,7 +14,8 @@ interface ScreenProps {
   testid?: string
 }
 
-function OfflineLine() {
+export function OfflineLine() {
+  if (useOnline()) return null
   return (
     <div role="status" data-testid="offline-line" className="flex min-h-10 items-center gap-3 border-b border-hairline bg-surface px-4 text-secondary text-ink md:px-6">
       <span className="h-2 w-2 shrink-0 rounded-full bg-danger" aria-hidden />
@@ -27,7 +28,6 @@ function OfflineLine() {
 }
 
 export function Screen({ title, subtitle, actions, onBack, children, width = 'narrow', testid }: ScreenProps) {
-  const online = useOnline()
   const limit = width === 'wide' ? 'max-w-[1100px]' : 'max-w-[720px]'
   return (
     <div data-testid={testid} className="min-h-full">
@@ -45,7 +45,7 @@ export function Screen({ title, subtitle, actions, onBack, children, width = 'na
           <div className="flex shrink-0 items-center gap-1">{actions}</div>
         </div>
       </header>
-      {!online && <OfflineLine />}
+      <OfflineLine />
       <div className={cn('w-full px-4 pb-6 pt-4 md:px-6 md:pb-10', limit)}>{children}</div>
     </div>
   )

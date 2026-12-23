@@ -39,7 +39,7 @@ export default function AppShell() {
     <div className="flex min-h-dvh bg-canvas">
       {desktop && <Rail items={nav.rail} active={screen} />}
       <div className="flex min-w-0 flex-1 flex-col">
-        <main className="min-w-0 flex-1">
+        <main className="flex min-w-0 flex-1 flex-col">
           <ScreenSwitch screen={screen} features={features} lifecycle={lifecycle} desktop={desktop} />
         </main>
         {!desktop && <TabBar items={nav.tabs} active={screen} />}

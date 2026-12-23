@@ -43,10 +43,11 @@ test('back leaves a More sub page for More, then for Today, then exits', async (
 
 test('every tab opens at its own place, not where the previous tab was scrolled', async ({ page, request }) => {
   test.skip(!isPhone(page), 'phone only')
-  for (let i = 0; i < 14; i++) await seedTask(request, { title: `Дело ${i + 1}`, time: `${String(8 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}` })
+  for (let i = 0; i < 22; i++) await seedTask(request, { title: `Дело ${i + 1}`, time: `${String(8 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}` })
   await page.goto('/')
   await page.getByTestId('bottom-plan').click()
-  await expect(page.getByText('Дело 14')).toBeAttached()
+  await page.getByTestId('plan-tab-tasks').click()
+  await expect(page.getByText('Дело 22')).toBeAttached()
   await page.mouse.move(195, 400)
   await page.mouse.wheel(0, 1500)
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300)
@@ -99,5 +100,5 @@ test('the planned day opens in the calendar when a date is chosen', async ({ pag
   await openSection(page, 'plan')
   await page.getByTestId('plan-tab-calendar').click()
   await chooseDay(page, 2)
-  await expect(page.getByTestId('day-panel')).toContainText('Встреча по проекту')
+  await expect(page.getByTestId(isPhone(page) ? `time-column-${day(2)}` : 'day-panel')).toContainText('Встреча по проекту')
 })

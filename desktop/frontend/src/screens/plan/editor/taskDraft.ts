@@ -11,6 +11,7 @@ export type TaskType = 'todo' | 'goal' | 'event'
 export const GOAL_DEFAULT_MINUTES = 30
 export const GOAL_MIN_MINUTES = 5
 export const EVENT_DEFAULT_MINUTES = 60
+export const SLOT_EVENT_MINUTES = 30
 
 export const CUSTOM_SCHEME = -1
 
@@ -59,7 +60,16 @@ export function originalDate(task: Task): string {
   return task.recurrence_kind === 'once' ? (task.due ?? task.start_date) : task.start_date
 }
 
-export function draftFromTask(task: Task | null, date: string): TaskDraft {
+function atSlot(draft: TaskDraft, start: number): TaskDraft {
+  return { ...draft, type: 'event', mode: 'timed', time: minutesToTime(start), duration: SLOT_EVENT_MINUTES }
+}
+
+export function draftFromTask(task: Task | null, date: string, start?: number): TaskDraft {
+  const draft = storedDraft(task, date)
+  return task === null && start !== undefined ? atSlot(draft, start) : draft
+}
+
+function storedDraft(task: Task | null, date: string): TaskDraft {
   const params: RecurrenceParams = task?.recurrence_params ?? {}
   const timed = task?.start_time_minutes != null
   return {

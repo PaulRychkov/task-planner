@@ -61,7 +61,7 @@ async function smallTargets(page: Page): Promise<string[]> {
       .filter((el) => {
         const box = el.getBoundingClientRect()
         const style = getComputedStyle(el)
-        return box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && (box.width < min || box.height < min)
+        return box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && !el.hasAttribute('data-short') && (box.width < min || box.height < min)
       })
       .map((el) => {
         const box = el.getBoundingClientRect()

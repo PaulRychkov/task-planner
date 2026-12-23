@@ -50,7 +50,14 @@ export async function resetServer(request: APIRequestContext): Promise<void> {
 }
 
 export async function chooseDay(page: Page, shift: number): Promise<void> {
-  await expect(page.getByTestId('day-panel')).toBeVisible()
+  await expect(page.getByTestId('calendar-pane')).toBeVisible()
+  if (isPhone(page)) {
+    await page.getByTestId('calendar-picker').click()
+    const pick = page.getByTestId(`pick-${day(shift)}`)
+    if ((await pick.count()) === 0) await page.getByTestId('picker-next').click()
+    return pick.click()
+  }
+  await expect(page.getByTestId('month-grid')).toBeVisible()
   const cell = page.getByTestId(`cell-${day(shift)}`)
   if ((await cell.count()) === 0) await page.getByTestId('calendar-next').click()
   await cell.click()
