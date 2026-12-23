@@ -4,7 +4,7 @@ import { isOpen, isTimed, titleOf } from '../../../../lib/occurrences'
 import type { Occurrence } from '../../../../types'
 import { cn } from '../../../../ui'
 import type { DaySummary } from '../../../../wellness'
-import { clampLines, useLineHeight } from '../grid/scale'
+import { clampLines, useTextMetrics } from '../grid/scale'
 import { dayLabel, dayMark, notable } from '../marks'
 import { workoutFacts } from './dayFacts'
 import { Pages } from './Pages'
@@ -95,7 +95,7 @@ function Entries({ entries, room, dim }: { entries: Entry[]; room: number; dim: 
 
 function MonthPage({ month, live, selected, today, data, byDate, sport, onDrill }: Omit<MonthPaneProps, 'onShift'> & { month: string; live: boolean }) {
   const weeks = weeksOf(month)
-  const linePx = useLineHeight()
+  const { linePx } = useTextMetrics()
   const page = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(3)
 

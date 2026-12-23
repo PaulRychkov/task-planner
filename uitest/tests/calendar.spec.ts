@@ -456,3 +456,40 @@ test('a long name keeps to its lines in the grid and in the month', async ({ pag
     expect(lines, title).toBeLessThanOrEqual(3)
   }
 })
+
+test('the name of a long block never slides under the block that lies on it', async ({ page, request }) => {
+  await seedTask(request, { title: 'Работа', time: '10:00', duration: 540 })
+  await seedTask(request, { title: 'Обед', time: '14:00', duration: 60 })
+  await open(page)
+  await expect(block(page, 'Обед')).toBeVisible()
+  const hour = (await column(page).boundingBox())!.height / 24
+  const names = [block(page, 'Работа').getByText('Работа', { exact: true }).first(), block(page, 'Работа').getByTestId('block-again')]
+  for (let minutes = 9 * 60; minutes <= 18 * 60; minutes += 10) {
+    await page.getByTestId('time-scroll').evaluate((node, top) => (node.scrollTop = top), (minutes / 60) * hour)
+    const lunch = (await block(page, 'Обед').boundingBox())!
+    const head = (await names[0].boundingBox())!
+    const again = (await names[1].getByText('Работа').boundingBox())!
+    expect(head.y + head.height, `head at ${minutes}`).toBeLessThanOrEqual(lunch.y + 0.5)
+    expect(again.y, `again at ${minutes}`).toBeGreaterThanOrEqual(lunch.y + lunch.height - 0.5)
+  }
+})
+
+test('while the day loads the grid already stands at the current time', async ({ page }) => {
+  await freezeClock(page, '15:00')
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/v1/occurrences**', async (route) => {
+    await held
+    await route.continue()
+  })
+  await open(page)
+  await expect(page.getByTestId('grid-skeleton').first()).toBeAttached()
+  const hour = (await column(page).boundingBox())!.height / 24
+  await expect.poll(async () => Math.round((await scrollTop(page)) / hour)).toBe(14)
+  const view = (await page.getByTestId('time-scroll').boundingBox())!
+  const shown = await page.getByTestId('grid-skeleton').evaluateAll((nodes, top) => nodes.filter((node) => node.getBoundingClientRect().bottom > top).length, view.y)
+  expect(shown).toBeGreaterThan(0)
+  release()
+  await expect(page.getByTestId('grid-skeleton')).toHaveCount(0)
+  expect(Math.round((await scrollTop(page)) / hour)).toBe(14)
+})

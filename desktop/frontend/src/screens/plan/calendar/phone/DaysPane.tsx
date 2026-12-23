@@ -8,7 +8,7 @@ import type { Occurrence } from '../../../../types'
 import { Notice, cn } from '../../../../ui'
 import { HourColumn } from '../grid/HourColumn'
 import { HourGutter } from '../grid/HourGutter'
-import { GUTTER_CLASS, topOf, useLineHeight, type GridScale } from '../grid/scale'
+import { topOf, useTextMetrics, type GridScale } from '../grid/scale'
 import { dayFacts } from './dayFacts'
 import { Pages } from './Pages'
 import { UntimedColumn } from './UntimedColumn'
@@ -73,10 +73,10 @@ export function DaysPane(props: DaysPaneProps) {
   const { span, selected, today, jump, data, byDate, features, draft, onShift, onSelect, onDrill, onSlot, onMove, onOpen } = props
   const now = useNowMinutes()
   const online = useOnline()
-  const linePx = useLineHeight()
+  const metrics = useTextMetrics()
   const scale = useMemo<GridScale>(
-    () => ({ hourPx: Math.max(HOUR_PX, Math.round(linePx * 4)), linePx, first: 0, last: 24, shortestMinutes: 15 }),
-    [linePx],
+    () => ({ ...metrics, hourPx: Math.max(HOUR_PX, Math.round(metrics.linePx * 4)), first: 0, last: 24, shortestMinutes: 15 }),
+    [metrics],
   )
   const scroller = useRef<HTMLDivElement>(null)
   const drag = useBlockDrag(scroller, scale, onMove)
@@ -97,12 +97,15 @@ export function DaysPane(props: DaysPaneProps) {
   const dates = daysFrom(selected, span)
   const ready = dates.every(data.loaded)
   const scrollKey = `${jump}:${span}:${scale.hourPx}`
-  const scrolled = useRef('')
+  const scrolled = useRef({ key: '', ready: false })
 
   useLayoutEffect(() => {
     const node = scroller.current
-    if (!node || !ready || scrolled.current === scrollKey) return
-    scrolled.current = scrollKey
+    const done = scrolled.current
+    const again = done.key === scrollKey
+    if (!node || (again && (done.ready || !ready))) return
+    scrolled.current = { key: scrollKey, ready }
+    if (again && dates.includes(today)) return
     const starts = dates.flatMap((date) => (timedByDate.get(date) ?? []).map((o) => startOf(o)!))
     const focus = dates.includes(today) ? now : starts.length > 0 ? Math.min(...starts) : EARLY_MINUTES
     node.scrollTop = Math.max(0, topOf(scale, Math.max(0, focus - LEAD_MINUTES)) - scale.linePx / 2 - 2)
@@ -135,7 +138,7 @@ export function DaysPane(props: DaysPaneProps) {
       <div ref={surface} className="flex min-h-0 grow touch-pan-y select-none flex-col">
         {span === 3 && (
           <div className="flex bg-surface">
-            <span className={GUTTER_CLASS} />
+            <span className="shrink-0" style={{ width: scale.gutterPx }} />
             <Pages anchors={around(selected, span)} className="min-w-0 flex-1">
               {({ anchor, live }) => (
                 <div className="flex">
@@ -164,7 +167,7 @@ export function DaysPane(props: DaysPaneProps) {
             </Pages>
           ) : (
             <div className="flex">
-              <span className={GUTTER_CLASS} />
+              <span className="shrink-0" style={{ width: scale.gutterPx }} />
               <Pages anchors={around(selected, span)} className="min-w-0 flex-1">
                 {({ anchor, live }) => (
                   <div className="flex h-full">

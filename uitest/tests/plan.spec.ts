@@ -154,13 +154,11 @@ test('an event shorter than two lines of text shows one line and is never cut in
   await page.getByTestId('view-week').click()
   const block = page.getByTestId('time-block').first()
   await expect(block).toBeVisible()
-  const overflow = await block.evaluate((node) => {
-    const text = node.firstElementChild as HTMLElement
-    return text.getBoundingClientRect().bottom - node.getBoundingClientRect().bottom
-  })
-  expect(overflow).toBeLessThanOrEqual(1)
-  const clamp = await block.evaluate((node) => getComputedStyle(node.firstElementChild as HTMLElement).webkitLineClamp)
-  expect(clamp).toBe('1')
+  const title = block.getByText(LONG_TITLES[0])
+  const frame = (await block.boundingBox())!
+  const text = (await title.boundingBox())!
+  expect(text.y + text.height - frame.y - frame.height).toBeLessThanOrEqual(1)
+  expect(await title.evaluate((node) => getComputedStyle(node).webkitLineClamp)).toBe('1')
 })
 
 test('routines never mark the month, one-off tasks do, and a day panel sorts routines into goals and schedule', async ({ page, request }) => {

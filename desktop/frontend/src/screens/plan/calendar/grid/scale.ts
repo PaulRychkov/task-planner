@@ -1,9 +1,13 @@
 import { useLayoutEffect, useState } from 'react'
 import { minutesToTime } from '../../../../lib/dates'
 
-export interface GridScale {
-  hourPx: number
+export interface TextMetrics {
   linePx: number
+  gutterPx: number
+}
+
+export interface GridScale extends TextMetrics {
+  hourPx: number
   first: number
   last: number
   shortestMinutes: number
@@ -13,9 +17,8 @@ export const DAY_MINUTES = 24 * 60
 export const SLOT_MINUTES = 30
 export const MOVE_STEP_MINUTES = 15
 
-export const GUTTER_CLASS = 'w-[4em] shrink-0 text-caption'
-
-const DEFAULT_LINE_PX = 16
+const DEFAULT_METRICS: TextMetrics = { linePx: 16, gutterPx: 48 }
+const GUTTER_PADDING_PX = 14
 
 export const topOf = (scale: GridScale, minutes: number): number => ((minutes - scale.first * 60) / 60) * scale.hourPx
 
@@ -28,16 +31,27 @@ export const rangeText = (start: number, length: number): string =>
 
 export const clampLines = (lines: number) => ({ display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: lines }) as const
 
-export function useLineHeight(): number {
-  const [line, setLine] = useState(DEFAULT_LINE_PX)
+export function useTextMetrics(): TextMetrics {
+  const [metrics, setMetrics] = useState<TextMetrics>(DEFAULT_METRICS)
   useLayoutEffect(() => {
     const probe = document.createElement('span')
-    probe.className = 'text-caption'
-    probe.textContent = 'Ау'
-    probe.style.cssText = 'position:absolute;visibility:hidden;display:block'
+    probe.className = 'text-caption font-semibold tabular-nums'
+    probe.textContent = '00:00'
+    probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap;pointer-events:none'
     document.body.appendChild(probe)
-    setLine(probe.getBoundingClientRect().height || DEFAULT_LINE_PX)
-    probe.remove()
+    const measure = () => {
+      const { width, height } = probe.getBoundingClientRect()
+      if (height === 0) return
+      const gutterPx = Math.ceil(width) + GUTTER_PADDING_PX
+      setMetrics((current) => (current.linePx === height && current.gutterPx === gutterPx ? current : { linePx: height, gutterPx }))
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(probe)
+    measure()
+    return () => {
+      observer.disconnect()
+      probe.remove()
+    }
   }, [])
-  return line
+  return metrics
 }

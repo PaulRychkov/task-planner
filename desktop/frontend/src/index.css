@@ -69,17 +69,19 @@
     outline-offset: 2px;
   }
 
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
+  @media (hover: hover) and (pointer: fine) {
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
 
-  ::-webkit-scrollbar-thumb {
-    @apply rounded-xl bg-slate-300;
-  }
+    ::-webkit-scrollbar-thumb {
+      @apply rounded-xl bg-slate-300;
+    }
 
-  ::-webkit-scrollbar-track {
-    background: transparent;
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,6 @@
 import { minutesToTime } from '../../../../lib/dates'
 import { cn } from '../../../../ui'
-import { GUTTER_CLASS, heightOf, topOf, type GridScale } from './scale'
+import { heightOf, topOf, type GridScale } from './scale'
 
 interface HourGutterProps {
   scale: GridScale
@@ -13,7 +13,7 @@ const CLASH_MINUTES = 14
 export function HourGutter({ scale, marker, moving }: HourGutterProps) {
   const hours = Array.from({ length: scale.last - scale.first - 1 }, (_, i) => scale.first + i + 1)
   return (
-    <div className={cn('relative', GUTTER_CLASS)} style={{ height: heightOf(scale) }} aria-hidden>
+    <div className="relative shrink-0" style={{ width: scale.gutterPx, height: heightOf(scale) }} aria-hidden>
       {hours.map((hour) => (
         <span
           key={hour}

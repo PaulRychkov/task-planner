@@ -60,6 +60,21 @@ function toneOf(occurrence: Occurrence, past: boolean, current: boolean): Tone {
   return current ? 'now' : 'open'
 }
 
+interface Strip {
+  top: number
+  height: number
+}
+
+function stripsBetween(placed: Placed, scale: GridScale, top: number, height: number, least: number): Strip[] {
+  return placed.covers
+    .map((cover, i) => {
+      const from = topOf(scale, cover.end) - top
+      const next = placed.covers[i + 1]
+      return { top: from, height: Math.min(height, next ? topOf(scale, next.start) - top : height) - from }
+    })
+    .filter((strip) => strip.height >= least)
+}
+
 export function blockHeight(scale: GridScale, start: number, length: number, nextStart: number | null): number {
   const real = (length / 60) * scale.hourPx
   const room = nextStart === null ? MIN_BLOCK_PX : ((nextStart - start) / 60) * scale.hourPx
@@ -71,7 +86,7 @@ function Block({ occurrence, placed, scale, compact, past, current, lifted, live
   const length = durationOf(occurrence)
   const top = topOf(scale, start)
   const height = blockHeight(scale, start, Math.max(scale.shortestMinutes, length || SLOT_MINUTES), placed.nextStart)
-  const visible = placed.coveredFrom === null ? height : Math.min(height, topOf(scale, placed.coveredFrom) - top)
+  const visible = placed.covers.length === 0 ? height : Math.min(height, topOf(scale, placed.covers[0].start) - top)
   const tone = toneOf(occurrence, past, current)
   const titleLine = compact ? scale.linePx : scale.linePx * TITLE_LINE_RATIO
   const tiny = height < titleLine + GAP_PX
@@ -80,6 +95,7 @@ function Block({ occurrence, placed, scale, compact, past, current, lifted, live
   const lines = stacked ? Math.max(1, Math.floor((room - scale.linePx) / titleLine)) : 1
   const range = rangeText(start, length)
   const title = titleOf(occurrence)
+  const sides = compact ? 'inset-x-1' : 'inset-x-1.5'
   const textStyle = placed.textShare < 1 ? { maxWidth: `${placed.textShare * 100}%` } : undefined
 
   const heading = (
@@ -102,25 +118,32 @@ function Block({ occurrence, placed, scale, compact, past, current, lifted, live
       onPointerDown={onPress ? (event) => onPress(event, occurrence) : undefined}
       onContextMenu={(event) => event.preventDefault()}
       className={cn(
-        'absolute flex flex-col items-stretch overflow-clip rounded-lg border-l-[3px] px-1 text-left',
-        compact ? 'text-caption' : 'px-1.5 text-secondary',
-        tiny ? 'justify-center text-[calc(11px*var(--fs,1))] leading-none' : stacked ? 'py-0.5' : 'justify-center',
+        'absolute overflow-clip rounded-lg border-l-[3px] text-left',
+        compact ? 'text-caption' : 'text-secondary',
+        tiny && 'text-[calc(11px*var(--fs,1))] leading-none',
         placed.depth > 0 ? RAISED[tone] : FLAT[tone],
         lifted && 'opacity-30',
       )}
       style={{ top, height, left: cssEdge(placed.left, 1), width: cssEdge(placed.width, -GAP_PX), zIndex: placed.depth }}
     >
-      {stacked ? (
-        <span className="sticky top-0.5 flex min-w-0 flex-col">
-          {heading}
-          <span className="flex shrink-0 flex-wrap overflow-hidden whitespace-nowrap text-caption tabular-nums text-ink2" style={{ ...textStyle, height: scale.linePx }}>
-            <span>{minutesToTime(start)}</span>
-            <span>{range.slice(minutesToTime(start).length)}</span>
+      <span className={cn('absolute top-0 flex flex-col', sides, stacked ? 'py-0.5' : 'justify-center')} style={{ height: visible }}>
+        {stacked ? (
+          <span className="sticky top-0.5 flex min-w-0 flex-col">
+            {heading}
+            <span className="flex shrink-0 flex-wrap overflow-hidden whitespace-nowrap text-caption tabular-nums text-ink2" style={{ ...textStyle, height: scale.linePx }}>
+              <span>{minutesToTime(start)}</span>
+              <span>{range.slice(minutesToTime(start).length)}</span>
+            </span>
           </span>
+        ) : (
+          heading
+        )}
+      </span>
+      {stripsBetween(placed, scale, top, height, titleLine + 4).map((strip) => (
+        <span key={strip.top} data-testid={live ? 'block-again' : undefined} aria-hidden className={cn('absolute py-0.5', sides)} style={strip}>
+          <span className="sticky top-0.5 block truncate text-ink2">{title}</span>
         </span>
-      ) : (
-        heading
-      )}
+      ))}
     </button>
   )
 }

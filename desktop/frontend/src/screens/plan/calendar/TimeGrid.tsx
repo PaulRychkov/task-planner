@@ -6,7 +6,7 @@ import type { Occurrence } from '../../../types'
 import { cn } from '../../../ui'
 import { HourColumn } from './grid/HourColumn'
 import { HourGutter } from './grid/HourGutter'
-import { SLOT_MINUTES, useLineHeight, type GridScale } from './grid/scale'
+import { SLOT_MINUTES, useTextMetrics, type GridScale } from './grid/scale'
 
 interface TimeGridProps {
   dates: string[]
@@ -57,11 +57,11 @@ function UntimedChips({ items, onOpen }: { items: Occurrence[]; onOpen: (occurre
 
 export function TimeGrid({ dates, today, byDate, onOpen }: TimeGridProps) {
   const now = useNowMinutes()
-  const linePx = useLineHeight()
+  const metrics = useTextMetrics()
   const timedByDate = new Map(dates.map((date) => [date, (byDate.get(date) ?? []).filter(isTimed)]))
   const { first, last } = hourRange([...timedByDate.values()].flat())
-  const scale: GridScale = { hourPx: HOUR_PX, linePx, first, last, shortestMinutes: SLOT_MINUTES }
-  const cols = { gridTemplateColumns: `3rem repeat(${dates.length}, minmax(0, 1fr))` }
+  const scale: GridScale = { ...metrics, hourPx: HOUR_PX, first, last, shortestMinutes: SLOT_MINUTES }
+  const cols = { gridTemplateColumns: `${metrics.gutterPx}px repeat(${dates.length}, minmax(0, 1fr))` }
   const todayShown = dates.includes(today) && now >= first * 60 && now <= last * 60
 
   return (

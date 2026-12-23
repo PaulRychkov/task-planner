@@ -9,12 +9,17 @@ export interface Edge {
   px: number
 }
 
+export interface Cover {
+  start: number
+  end: number
+}
+
 export interface Placed {
   id: string
   left: Edge
   width: Edge
   depth: number
-  coveredFrom: number | null
+  covers: Cover[]
   textShare: number
   nextStart: number | null
 }
@@ -122,19 +127,28 @@ function beside(cell: Frame): Frame {
   }
 }
 
+function coversOf(node: Node): Cover[] {
+  const merged: Cover[] = []
+  for (const { span, reach } of [...node.children].sort((a, b) => a.span.start - b.span.start)) {
+    const last = merged[merged.length - 1]
+    if (last && span.start <= last.end) last.end = Math.max(last.end, reach)
+    else merged.push({ start: span.start, end: reach })
+  }
+  return merged
+}
+
 function arrange(group: Node[], frame: Frame, depth: number, out: Placed[]): void {
   const columns = columnsOf(group.map((node) => ({ id: node.span.id, start: node.span.start, end: node.reach })))
   for (const node of group) {
     const { column, columns: count } = columns.get(node.span.id)!
     const cell = slice(frame, column, count)
     const startsTogether = node.children.some((child) => child.span.start - node.span.start < TITLE_CLEARANCE_MINUTES)
-    const firstCover = node.children.length > 0 && !startsTogether ? Math.min(...node.children.map((child) => child.span.start)) : null
     out.push({
       id: node.span.id,
       left: cell.left,
       width: cell.width,
       depth,
-      coveredFrom: firstCover,
+      covers: startsTogether ? [] : coversOf(node),
       textShare: startsTogether ? HOST_TEXT_SHARE : 1,
       nextStart: null,
     })

@@ -29,11 +29,7 @@ interface HourColumnProps {
   onPress?: PressBlock
 }
 
-const SKELETON: [number, number][] = [
-  [8 * 60, 90],
-  [11 * 60, 60],
-  [14 * 60, 120],
-]
+const SKELETON = Array.from({ length: 8 }, (_, i): [number, number] => [(i * 3 + 1) * 60, i % 2 === 0 ? 60 : 90])
 
 const endOf = (o: Occurrence, scale: GridScale): number => startOf(o)! + Math.max(scale.shortestMinutes, durationOf(o) || SLOT_MINUTES)
 
