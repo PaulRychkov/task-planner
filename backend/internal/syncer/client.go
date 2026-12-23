@@ -44,6 +44,7 @@ type Status struct {
 	URL       string    `json:"url"`
 	LastOK    time.Time `json:"last_ok"`
 	LastError string    `json:"last_error"`
+	Trouble   string    `json:"trouble"`
 }
 
 func (c *Client) Status(ctx context.Context) Status {
@@ -52,6 +53,7 @@ func (c *Client) Status(ctx context.Context) Status {
 	out := Status{URL: c.BaseURL, LastOK: c.Service.GetState(ctx, pullCursor)}
 	if c.lastErr != nil {
 		out.LastError = c.lastErr.Error()
+		out.Trouble = troubleOf(c.lastErr)
 	}
 	return out
 }
@@ -157,7 +159,7 @@ func (c *Client) push(ctx context.Context) error {
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("push status %d: %.200s", resp.StatusCode, raw)
+		return &answerError{code: resp.StatusCode, body: raw}
 	}
 	c.Service.SetState(ctx, pushCursor, started)
 	c.Log.Info("sync push ok",
@@ -211,7 +213,7 @@ func (c *Client) page(ctx context.Context, since time.Time) (Changes, error) {
 		return Changes{}, err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return Changes{}, fmt.Errorf("pull status %d: %.200s", resp.StatusCode, raw)
+		return Changes{}, &answerError{code: resp.StatusCode, body: raw}
 	}
 	var changes Changes
 	if err := json.Unmarshal(raw, &changes); err != nil {

@@ -1,7 +1,7 @@
 import type { FeatureSwitches } from '../../features'
 import type { LifecycleControl } from '../../lifecycle'
 import { Screen } from '../../shell/Screen'
-import { AppRows, PhoneProblems } from './AppRows'
+import { AppRows, PhoneNotes, PhoneProblems } from './AppRows'
 import { FeatureRows } from './FeatureRows'
 
 interface SettingsScreenProps {
@@ -16,6 +16,7 @@ export default function SettingsScreen({ features, lifecycle, onBack }: Settings
       <PhoneProblems />
       <FeatureRows features={features} />
       <AppRows lifecycle={lifecycle} />
+      <PhoneNotes />
     </Screen>
   )
 }

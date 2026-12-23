@@ -98,6 +98,8 @@ export function useLifecycle() {
 
 export type LifecycleControl = ReturnType<typeof useLifecycle>
 
+export const needsAttention = (check: PhoneCheck): boolean => check.state === 'missing'
+
 export function usePhoneChecks(): PhoneCheck[] {
   const [checks, setChecks] = useState<PhoneCheck[]>([])
   useEffect(() => {

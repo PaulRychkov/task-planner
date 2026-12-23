@@ -6,7 +6,7 @@ import { addDays } from '../../lib/dates'
 import { count } from '../../lib/format'
 import { buildTopicTree } from '../../lib/tree'
 import { useToday } from '../../lib/useToday'
-import { usePhoneChecks } from '../../lifecycle'
+import { needsAttention, usePhoneChecks } from '../../lifecycle'
 import { navigate } from '../../nav/router'
 import { goalsLabel } from '../../shell/navItems'
 import { Screen } from '../../shell/Screen'
@@ -40,7 +40,7 @@ export default function MoreScreen({ features }: { features: FeatureSwitches }) 
   const goalsNote = useGoalsNote(features)
   const week = useOccurrences(addDays(today, -6), today)
   const topics = useTopics()
-  const problems = usePhoneChecks().filter((check) => check.state !== 'ok').length
+  const problems = usePhoneChecks().filter(needsAttention).length
   const done = week.data?.filter((o) => o.status === 'completed').length ?? 0
   const living = topics.data?.filter((t) => !t.is_archived) ?? []
   const names = buildTopicTree(living)

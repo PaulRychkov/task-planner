@@ -1,30 +1,55 @@
-import { CircleAlert, Monitor, Power, RefreshCw, Smartphone, X } from 'lucide-react'
-import { androidHost, hasLifecycle, usePhoneChecks, type LifecycleControl } from '../../lifecycle'
+import { CircleAlert, Info, Monitor, Power, RefreshCw, Smartphone, X } from 'lucide-react'
+import { androidHost, hasLifecycle, needsAttention, usePhoneChecks, type LifecycleControl, type PhoneCheck } from '../../lifecycle'
 import { Button, List, Row, Section, Switch } from '../../ui'
 
-export function PhoneProblems() {
-  const checks = usePhoneChecks().filter((check) => check.state !== 'ok')
-  const host = androidHost
-  if (!host || checks.length === 0) return null
+function CheckRow({ check }: { check: PhoneCheck }) {
   return (
-    <Section title="Требует внимания" count={checks.length} testid="checks-section">
+    <Row
+      testid={`check-${check.id}`}
+      leading={
+        needsAttention(check) ? (
+          <CircleAlert size={20} className="text-danger" aria-hidden />
+        ) : (
+          <Info size={20} className="text-muted" aria-hidden />
+        )
+      }
+      title={check.title}
+      secondary={check.detail}
+      wrap
+      trailing={
+        check.action ? (
+          <Button variant="text" className="mr-2 shrink-0" onClick={() => androidHost?.openCheck(check.id)}>
+            {check.action}
+          </Button>
+        ) : undefined
+      }
+    />
+  )
+}
+
+export function PhoneProblems() {
+  const checks = usePhoneChecks()
+  const problems = checks.filter(needsAttention)
+  if (problems.length === 0) return null
+  return (
+    <Section title="Требует внимания" count={problems.length} testid="checks-section">
       <List>
-        {checks.map((check) => (
-          <Row
-            key={check.id}
-            testid={`check-${check.id}`}
-            leading={<CircleAlert size={20} className="text-danger" aria-hidden />}
-            title={check.title}
-            secondary={check.detail}
-            wrap
-            trailing={
-              check.action ? (
-                <Button variant="text" className="mr-2 shrink-0" onClick={() => host.openCheck(check.id)}>
-                  {check.action}
-                </Button>
-              ) : undefined
-            }
-          />
+        {problems.map((check) => (
+          <CheckRow key={check.id} check={check} />
+        ))}
+      </List>
+    </Section>
+  )
+}
+
+export function PhoneNotes() {
+  const notes = usePhoneChecks().filter((check) => check.state === 'warn' || check.state === 'unknown')
+  if (notes.length === 0) return null
+  return (
+    <Section title="К сведению" testid="notes-section">
+      <List>
+        {notes.map((check) => (
+          <CheckRow key={check.id} check={check} />
         ))}
       </List>
     </Section>
