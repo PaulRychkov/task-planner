@@ -177,7 +177,7 @@ func open(dataDir, syncURL, syncToken string) (*core, error) {
 		return nil, err
 	}
 
-	loc := time.Local
+	loc := phoneZone()
 	store := repository.NewGormStore(db)
 	clock := service.NewClock()
 	topics := service.NewTopicService(store)
