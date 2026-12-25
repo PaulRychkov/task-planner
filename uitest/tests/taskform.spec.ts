@@ -206,3 +206,18 @@ test('an existing task keeps its due date and time when only the title changes',
   expect(changed.estimated_duration_minutes).toBe(30)
   expect(changed.start_date).toBe(day(2))
 })
+
+test('on a phone turned sideways the keyboard leaves the title in sight and the save button within reach', async ({ page }) => {
+  await page.getByTestId('task-add').first().click()
+  await expect(page.getByTestId('task-editor')).toBeVisible()
+  await page.setViewportSize({ width: 880, height: 116 })
+  const title = page.getByTestId('task-title')
+  await title.focus()
+  await title.scrollIntoViewIfNeeded()
+  await expect(title).toBeInViewport({ ratio: 0.99 })
+  await title.fill('Набрано набок')
+  await page.getByTestId('task-save').scrollIntoViewIfNeeded()
+  await expect(page.getByTestId('task-save')).toBeInViewport({ ratio: 0.99 })
+  await page.getByTestId('task-save').click()
+  await expect(page.getByTestId('task-editor')).toHaveCount(0)
+})

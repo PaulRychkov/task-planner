@@ -19,7 +19,7 @@ export function Sheet({ title, onClose, children, footer, size = 'choice', testi
     <Overlay align={desktop ? 'center' : 'bottom'} label={title} onDismiss={onClose} testid={testid}>
       <div
         className={cn(
-          'flex min-h-0 w-full flex-col bg-surface shadow-float animate-sheet-in',
+          'flex min-h-0 w-full flex-col bg-surface shadow-float animate-sheet-in [@media(max-height:300px)]:block [@media(max-height:300px)]:max-h-dvh [@media(max-height:300px)]:overflow-y-auto',
           desktop ? 'max-h-[80dvh] max-w-[480px] rounded-2xl' : 'rounded-t-3xl',
           !desktop && (size === 'choice' ? 'max-h-[60dvh]' : 'max-h-[88dvh]'),
         )}
@@ -31,7 +31,7 @@ export function Sheet({ title, onClose, children, footer, size = 'choice', testi
             Закрыть
           </Button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [@media(max-height:300px)]:overflow-visible">{children}</div>
         {footer && (
           <footer className="shrink-0 border-t border-hairline px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
             {footer}
