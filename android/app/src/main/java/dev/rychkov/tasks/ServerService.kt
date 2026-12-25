@@ -15,6 +15,7 @@ class ServerService : Service() {
 
     @Volatile
     private var running = false
+    private var foreground = false
     private var worker: Thread? = null
     private var shown = ""
     private var silentTicks = 0
@@ -24,7 +25,12 @@ class ServerService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        startForeground(NOTIF_ID, buildNotification(getString(R.string.server_starting)))
+        begin()
+    }
+
+    private fun begin() {
+        foreground = Keeper.foreground(this, NOTIF_ID, buildNotification(getString(R.string.server_starting)))
+        if (!foreground) return
         Core.serviceRunning = true
         running = true
         worker = thread(isDaemon = true) {
@@ -42,7 +48,8 @@ class ServerService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (Lifecycle.mode(this) != RunMode.ON) {
+        if (!foreground && intent != null) begin()
+        if (!foreground || Lifecycle.mode(this) != RunMode.ON) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -59,10 +66,12 @@ class ServerService : Service() {
     }
 
     override fun onDestroy() {
-        running = false
-        worker?.interrupt()
-        Core.serviceRunning = false
-        if (Lifecycle.mode(this) == RunMode.ON) Keeper.wakeSoon(this)
+        if (foreground) {
+            running = false
+            worker?.interrupt()
+            Core.serviceRunning = false
+            if (Lifecycle.mode(this) == RunMode.ON) Keeper.wakeSoon(this)
+        }
         super.onDestroy()
     }
 

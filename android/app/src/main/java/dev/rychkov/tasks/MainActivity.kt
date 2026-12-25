@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
@@ -55,6 +56,11 @@ class MainActivity : Activity() {
         loadWhenReady()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        web.settings.textZoom = systemTextZoom()
+    }
+
     private fun systemTextZoom(): Int = (resources.configuration.fontScale * 100).toInt().coerceIn(MIN_TEXT_ZOOM, MAX_TEXT_ZOOM)
 
     override fun onStart() {
@@ -67,6 +73,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         thread { Mobile.syncSoon() }
+        FocusCollector.ensure(applicationContext)
         send("app-resumed")
     }
 
