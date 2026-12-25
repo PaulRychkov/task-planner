@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"sync/atomic"
+	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -15,11 +16,12 @@ type App struct {
 	launch  launch
 	life    *lifecycle
 	core    *localCore
+	page    *pageWatch
 	exiting atomic.Bool
 }
 
 func NewApp(l launch, life *lifecycle) *App {
-	app := &App{launch: l, life: life}
+	app := &App{launch: l, life: life, page: newPageWatch(time.Now())}
 	if os.Getenv(remoteEnv) == "" {
 		app.core = newLocalCore(life.dir)
 	}
@@ -32,6 +34,7 @@ func (a *App) Startup(ctx context.Context) {
 		a.Exit()
 		return
 	}
+	go a.watchPage(ctx)
 	if a.core != nil {
 		go a.core.run(ctx)
 	}

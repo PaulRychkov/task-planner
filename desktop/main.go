@@ -4,6 +4,7 @@ import (
 	"embed"
 	"log"
 	"os"
+	"time"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -15,6 +16,7 @@ import (
 var assets embed.FS
 
 func main() {
+	keepLog(appDir())
 	l := parseLaunch(os.Args[1:])
 	life := openLifecycle(appDir())
 	if l.redundant(life.stopped()) {
@@ -26,6 +28,9 @@ func main() {
 			log.Print(err)
 		}
 	}
+	awaitWebViewProfile(instanceUnique, func(waited time.Duration, free bool) {
+		log.Printf("the previous WebView2 still held the profile: waited=%s free=%t", waited, free)
+	})
 	app := NewApp(l, life)
 
 	err := wails.Run(&options.App{
@@ -35,9 +40,10 @@ func main() {
 		MinWidth:         960,
 		MinHeight:        640,
 		BackgroundColour: &options.RGBA{R: 248, G: 250, B: 252, A: 255},
-		AssetServer:      &assetserver.Options{Assets: assets},
+		AssetServer:      &assetserver.Options{Assets: assets, Middleware: app.page.middleware},
 		StartHidden:      l.hidden(),
 		OnStartup:        app.Startup,
+		OnDomReady:       app.domReady,
 		OnShutdown:       app.Shutdown,
 		OnBeforeClose:    app.beforeClose,
 		SingleInstanceLock: &options.SingleInstanceLock{
