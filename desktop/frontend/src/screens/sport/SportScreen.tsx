@@ -129,12 +129,12 @@ export default function SportScreen({ features }: { features: FeatureSwitches })
               side={
                 features.on('sport.history') && (
                   <Await resource={workouts} rows={4}>
-                    {(list) => <WorkoutHistory workouts={list} onOpen={edit} />}
+                    {(list) => <WorkoutHistory workouts={list} weights={weights} onOpen={edit} />}
                   </Await>
                 )
               }
             >
-              <TodayBlock today={today} next={data.next} doneToday={doneToday} onRecord={() => record(data.next)} onOpen={edit} />
+              <TodayBlock today={today} next={data.next} doneToday={doneToday} weights={weights} onRecord={() => record(data.next)} onOpen={edit} />
               <SportLinks
                 program={features.on('sport.program')}
                 weights={weights}

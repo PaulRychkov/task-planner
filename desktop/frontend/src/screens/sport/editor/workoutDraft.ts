@@ -1,6 +1,7 @@
 import { nextUid } from '../../../lib/uid'
 import { atTime, clock } from '../../../wellness'
 import type { DoneExercise, DoneGroup, PlannedExercise, PlannedGroup, PlannedWorkout, RecordRow, Workout } from '../../../wellness'
+import { listedSets } from '../sportData'
 
 export interface EditGroup extends DoneGroup {
   uid: number
@@ -85,29 +86,22 @@ export function toWorkout(draft: WorkoutDraft): { day: string; at: string | null
     status: draft.base.status === 'skipped' ? 'skipped' : 'confirmed',
     started_at: started,
     ended_at: ended,
-    groups: draft.groups.map((g) => ({
-      name: g.name,
-      order: g.skipped ? 0 : ++order,
-      skipped: g.skipped,
-      planned_sets: g.planned_sets,
-      sets: g.sets,
-      exercises: g.exercises,
-    })),
+    groups: draft.groups.map(({ uid, ...g }) => ({ ...g, order: g.skipped ? 0 : ++order })),
   }
   return { day: draft.day, at: started ?? null, data }
 }
 
-const exerciseSets = (exercises: DoneExercise[]): number => exercises.reduce((n, e) => n + (e.by_set?.length || e.sets), 0)
-
-export function withExercises(group: EditGroup, exercises: DoneExercise[]): EditGroup {
-  const before = exerciseSets(group.exercises)
-  const after = exerciseSets(exercises)
-  const unnamed = before > 0 ? Math.max(0, group.sets - before) : 0
-  const sets = after === 0 ? group.sets : after < before ? after + unnamed : Math.max(after, before + unnamed)
-  return { ...group, exercises, sets }
+function setsAfter(stated: number, before: number, after: number): number {
+  if (after === 0) return stated
+  if (before === 0) return Math.max(stated, after)
+  const unnamed = Math.max(0, stated - before)
+  return after < before ? after + unnamed : Math.max(after, before + unnamed)
 }
 
-export const countedSets = (group: DoneGroup): number => exerciseSets(group.exercises)
+export function withExercises(group: EditGroup, exercises: DoneExercise[]): EditGroup {
+  const sets = setsAfter(group.sets, listedSets(group.exercises), listedSets(exercises))
+  return { ...group, exercises, sets }
+}
 
 export function moved<T>(list: T[], index: number, direction: -1 | 1): T[] {
   const target = index + direction

@@ -5,13 +5,14 @@ import { WorkoutRow } from './WorkoutRow'
 
 interface WorkoutHistoryProps {
   workouts: RecordRow<Workout>[]
+  weights: boolean
   onOpen: (record: RecordRow<Workout>) => void
 }
 
 const PAGE_SIZE = 20
 const SERVER_LIMIT = 500
 
-export function WorkoutHistory({ workouts, onOpen }: WorkoutHistoryProps) {
+export function WorkoutHistory({ workouts, weights, onOpen }: WorkoutHistoryProps) {
   const [group, setGroup] = useState('')
   const [shown, setShown] = useState(PAGE_SIZE)
   const groups = useMemo(() => [...new Set(workouts.flatMap((w) => w.data.groups.filter((g) => !g.skipped).map((g) => g.name)))], [workouts])
@@ -38,7 +39,7 @@ export function WorkoutHistory({ workouts, onOpen }: WorkoutHistoryProps) {
       ) : (
         <List>
           {list.slice(0, shown).map((w) => (
-            <WorkoutRow key={w.id} record={w} showDate onOpen={onOpen} />
+            <WorkoutRow key={w.id} record={w} showDate weights={weights} onOpen={onOpen} />
           ))}
         </List>
       )}

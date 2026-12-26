@@ -58,9 +58,12 @@ export interface Program {
   note?: string
 }
 
+export type SetKind = 'warmup' | 'work' | 'max'
+
 export interface WorkoutSet {
   weight: number
   reps: number
+  kind?: SetKind
 }
 
 export interface DoneExercise {
@@ -69,6 +72,8 @@ export interface DoneExercise {
   weight?: number
   reps?: number
   by_set?: WorkoutSet[]
+  partial?: boolean
+  note?: string
 }
 
 export interface DoneGroup {
@@ -78,6 +83,8 @@ export interface DoneGroup {
   planned_sets?: number
   sets: number
   exercises: DoneExercise[]
+  partial?: boolean
+  note?: string
 }
 
 export type WorkoutStatus = 'measured' | 'confirmed' | 'skipped'
@@ -124,7 +131,7 @@ export interface SportSummary {
   planned: PlannedWorkout[]
   next: PlannedWorkout | null
   last: LastResult[]
-  week: { group: string; sets: number; planned: number }[]
+  week: { group: string; sets: number; planned: number; partial?: boolean }[]
   workouts: number
   streak: number
 }
@@ -295,7 +302,7 @@ export interface GoalView {
 
 export interface DaySummary {
   date: string
-  workouts: { id: string; title: string; type: string; status: WorkoutStatus; sets: number; minutes: number }[]
+  workouts: { id: string; title: string; type: string; status: WorkoutStatus; sets: number; partial?: boolean; minutes: number }[]
   planned: PlannedWorkout[]
   kcal: number
   protein: number

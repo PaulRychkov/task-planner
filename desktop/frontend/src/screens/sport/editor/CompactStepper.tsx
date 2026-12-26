@@ -22,7 +22,7 @@ export function CompactStepper({ value, onChange, label, step = 1, max = 999, cl
       <NumberInput
         className="h-12 w-11 min-w-0 flex-1 bg-transparent text-center text-body font-semibold outline-none md:h-9"
         value={value === 0 ? undefined : value}
-        placeholder="0"
+        placeholder="—"
         label={label}
         onChange={(next) => onChange(clamp(next ?? 0))}
       />

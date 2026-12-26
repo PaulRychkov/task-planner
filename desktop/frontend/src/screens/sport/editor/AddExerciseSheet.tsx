@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Tick } from '../../../components/wellness/blocks'
-import { num } from '../../../wellness'
 import type { ExerciseGroup } from '../../../wellness'
 import { Button, Field, List, Row, Sheet, TextInput } from '../../../ui'
+import { lastFigures } from '../sportData'
 
 interface AddExerciseSheetProps {
   group: string
@@ -55,7 +55,7 @@ export function AddExerciseSheet({ group, known, chosen, weights, onToggle, onAd
                   key={e.name}
                   testid="exercise-option"
                   title={e.name}
-                  secondary={weights && e.last && e.last.weight > 0 ? `${num(e.last.weight, 1)} кг × ${e.last.reps}` : undefined}
+                  secondary={weights && e.last && e.last.weight > 0 ? lastFigures(e.last) : undefined}
                   leading={<Tick on={on} />}
                   selected={on}
                   onPress={() => onToggle(e.name)}

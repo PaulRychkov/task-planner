@@ -11,6 +11,7 @@ interface TodayBlockProps {
   today: string
   next: PlannedWorkout | null
   doneToday: RecordRow<Workout>[]
+  weights: boolean
   onRecord: () => void
   onOpen: (record: RecordRow<Workout>) => void
 }
@@ -34,13 +35,13 @@ function RecordButton({ onRecord, primary, className }: { onRecord: () => void; 
 
 const CARD = 'rounded-2xl border border-hairline bg-surface p-4 md:rounded-xl md:p-5'
 
-export function TodayBlock({ today, next, doneToday, onRecord, onOpen }: TodayBlockProps) {
+export function TodayBlock({ today, next, doneToday, weights, onRecord, onOpen }: TodayBlockProps) {
   if (doneToday.length > 0) {
     return (
       <Section title="Сегодня" testid="sport-today">
         <List>
           {doneToday.map((w) => (
-            <WorkoutRow key={w.id} record={w} showDate={false} onOpen={onOpen} />
+            <WorkoutRow key={w.id} record={w} showDate={false} weights={weights} onOpen={onOpen} />
           ))}
         </List>
         <RecordButton onRecord={onRecord} primary={false} className="pt-3 md:hidden" />

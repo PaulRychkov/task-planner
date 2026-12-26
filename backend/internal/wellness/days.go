@@ -3,6 +3,7 @@ package wellness
 import (
 	"context"
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/google/uuid"
@@ -16,6 +17,7 @@ type DayWorkout struct {
 	Type    string    `json:"type"`
 	Status  string    `json:"status"`
 	Sets    int       `json:"sets"`
+	Partial bool      `json:"partial,omitempty"`
 	Minutes int       `json:"minutes"`
 }
 
@@ -96,7 +98,7 @@ func (s *Service) addWorkouts(ctx context.Context, period Query, day func(models
 		w := workouts[i]
 		d := day(*w.Date)
 		d.Workouts = append(d.Workouts, DayWorkout{
-			ID: w.ID, Title: w.Value.Title, Type: w.Value.Type, Status: w.Value.Status, Sets: w.Value.sets(), Minutes: w.Value.minutes(),
+			ID: w.ID, Title: w.Value.Title, Type: w.Value.Type, Status: w.Value.Status, Sets: w.Value.sets(), Partial: w.Value.openEnded(), Minutes: w.Value.minutes(),
 		})
 	}
 	program, err := s.activeProgram(ctx)
@@ -123,9 +125,13 @@ func (s *Service) addWorkouts(ctx context.Context, period Query, day func(models
 func (w Workout) sets() int {
 	n := 0
 	for _, g := range w.Groups {
-		n += g.Sets
+		n += g.workingSets()
 	}
 	return n
+}
+
+func (w Workout) openEnded() bool {
+	return slices.ContainsFunc(w.Groups, DoneGroup.openEnded)
 }
 
 func (w Workout) minutes() int {
