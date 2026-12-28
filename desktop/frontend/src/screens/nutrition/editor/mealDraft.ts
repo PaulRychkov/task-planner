@@ -79,7 +79,6 @@ export function toMeal(draft: MealDraft, record: RecordRow<Meal> | undefined) {
     photo: draft.photo,
     total: {},
     grams: 0,
-    score: null,
     source: record?.data.source ?? 'app',
     note: record?.data.note,
   }

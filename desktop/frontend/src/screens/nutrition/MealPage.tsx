@@ -15,8 +15,6 @@ const VERDICTS: { value: MealVerdict; label: string }[] = [
   { value: 'right', label: 'Верно' },
 ]
 
-const SCORE_ABOUT = 'Плотность пользы на калорию: белок, клетчатка, витамины и минералы минус соль, сахар и насыщенные жиры.'
-
 interface MealPageProps {
   record: RecordRow<Meal>
   micro: boolean
@@ -148,12 +146,6 @@ export function MealPage({ record, micro, onEdit, onClose }: MealPageProps) {
             <Row testid="meal-sum" title="Итого" secondary={`${num(m.grams)} г`} value={<span className="tabular-nums text-ink2">{num(m.total.kcal)} ккал</span>} />
           </List>
         </Section>
-        {m.score !== null && (
-          <Panel testid="meal-score">
-            <p className="text-section font-semibold">Польза {num(m.score)}</p>
-            <p className="mt-1 text-secondary text-muted">{SCORE_ABOUT}</p>
-          </Panel>
-        )}
         {m.note && <p className="text-body text-muted">{m.note}</p>}
         {micro && (
           <Disclosure title="Витамины и минералы" testid="meal-micro">
