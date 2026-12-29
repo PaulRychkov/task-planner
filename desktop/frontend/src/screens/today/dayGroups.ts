@@ -34,6 +34,22 @@ export interface DayGroups {
 
 const isReached = (entry: Entry): boolean => !!entry.goal && entry.goal.done >= entry.goal.target
 
+const OUTCOMES = ['сделано', 'прошло', 'пропущено', 'перенесено'] as const
+
+function outcomeOf(entry: Entry): (typeof OUTCOMES)[number] {
+  if (entry.occurrence.status === 'completed' || isReached(entry)) return 'сделано'
+  if (!counted(entry.occurrence) || entry.occurrence.status === 'rescheduled') return 'перенесено'
+  return entry.occurrence.status === 'skipped' ? 'пропущено' : 'прошло'
+}
+
+export function closedTitle(closed: Entry[]): string {
+  const title = OUTCOMES.map((outcome) => ({ outcome, count: closed.filter((entry) => outcomeOf(entry) === outcome).length }))
+    .filter(({ count }) => count > 0)
+    .map(({ outcome, count }) => `${outcome} ${count}`)
+    .join(' · ')
+  return title.charAt(0).toUpperCase() + title.slice(1)
+}
+
 function timedEntry(item: ScheduleItem): Entry {
   const open = isOpen(item.occurrence)
   return {
@@ -75,6 +91,6 @@ export function groupDay(plan: DayPlan): DayGroups {
     all,
     first,
     total: all.filter(counted).length,
-    done: entries.filter((entry) => entry.occurrence.status === 'completed' || isReached(entry)).length,
+    done: entries.filter((entry) => outcomeOf(entry) === 'сделано').length,
   }
 }

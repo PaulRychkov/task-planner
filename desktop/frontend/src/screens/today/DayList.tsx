@@ -2,13 +2,12 @@ import { useState, type ReactNode } from 'react'
 import { ChevronDown, ClockAlert } from 'lucide-react'
 import { dayShort, daysBetween, minutesToTime } from '../../lib/dates'
 import { duration } from '../../lib/format'
-import { counted } from '../../data/dayChanges'
 import { aboutOf, titleOf } from '../../lib/occurrences'
 import type { Occurrence } from '../../types'
 import { List, Mark, Row, Section, cn } from '../../ui'
 import { NowCard } from './NowCard'
 import { DoneButton } from './OccurrenceRow'
-import type { DayGroups, Entry } from './dayGroups'
+import { closedTitle, type DayGroups, type Entry } from './dayGroups'
 import type { OccurrenceActions } from './occurrenceActions'
 
 const MINUTES_IN_DAY = 24 * 60
@@ -85,7 +84,6 @@ export function DayList({ groups, effort, today, now, actions, selected, overdue
     )
 
   const left = effort.target - effort.done
-  const finished = closed.filter((entry) => counted(entry.occurrence)).length
 
   return (
     <div data-testid="day-list">
@@ -109,7 +107,7 @@ export function DayList({ groups, effort, today, now, actions, selected, overdue
             testid="closed-toggle"
             muted
             expanded={unfolded}
-            title={finished > 0 ? `Сделано ${finished}` : `Перенесено ${closed.length}`}
+            title={closedTitle(closed)}
             prefix={
               <Mark>
                 <ChevronDown size={22} aria-hidden className={cn('text-muted transition-transform', unfolded && 'rotate-180')} />

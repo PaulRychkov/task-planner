@@ -303,7 +303,7 @@ test('minutes done in pomodoros show on the goal row, a reached goal folds under
   await shot(page, 'today-goals')
 })
 
-test('only the block going on is marked, the past is folded under done', async ({ page, request }) => {
+test('only the block going on is marked, the past folds away without counting as done', async ({ page, request }) => {
   await seedTask(request, { title: 'Сборы в зал', kind: 'daily', time: '06:40', duration: 30 })
   await seedTask(request, { title: 'Зал', kind: 'daily', time: '07:10', duration: 70 })
   await seedTask(request, { title: 'Работа', kind: 'daily', time: '10:00', duration: 540 })
@@ -312,12 +312,15 @@ test('only the block going on is marked, the past is folded under done', async (
   await page.reload()
   const current = page.locator('[data-testid="today-now"][aria-current="time"] [data-testid="now-title"]')
   await expect(current).toHaveText('Обед')
-  await expect(toggle(page)).toContainText('Сделано 2')
+  await expect(toggle(page)).toContainText('Прошло 2')
+  await expect(toggle(page)).not.toContainText('Сделано')
   await expect(page.getByTestId('occurrence-row')).toHaveCount(1)
   await expect(row(page, 'Работа').getByTestId('row-value')).toHaveText('идёт до 19:00')
   await shot(page, 'today-now')
   await unfold(page)
   await expect(page.getByTestId('occurrence-row')).toHaveCount(3)
+  await row(page, 'Сборы в зал').getByTestId('occurrence-done').click()
+  await expect(toggle(page)).toContainText('Сделано 1 · прошло 1')
 
   await freezeClock(page, '08:00')
   await page.reload()
@@ -325,7 +328,7 @@ test('only the block going on is marked, the past is folded under done', async (
   await expect(toggle(page)).toContainText('Сделано 1')
   await freezeClock(page, '20:30')
   await page.reload()
-  await expect(toggle(page)).toContainText('Сделано 4')
+  await expect(toggle(page)).toContainText('Сделано 1 · прошло 3')
   await expect(page.getByTestId('today-now')).toHaveCount(0)
 })
 
