@@ -56,8 +56,8 @@ export function TasksPane({ onEdit }: TasksPaneProps) {
 
   return (
     <div data-testid="tasks-pane" className="md:max-w-[720px]">
-      <div className="grid grid-cols-[minmax(0,1fr)_128px] gap-2 md:grid-cols-[minmax(0,1fr)_240px] md:pb-2">
-        <div className="relative">
+      <div className="flex flex-wrap gap-2 md:flex-nowrap md:pb-2">
+        <div className="relative min-w-[calc(180px*var(--fs,1))] flex-[3_1_0%]">
           <Search size={20} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
           <TextInput
             type="search"
@@ -69,20 +69,22 @@ export function TasksPane({ onEdit }: TasksPaneProps) {
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
-        <Select
-          value={topicId}
-          aria-label="Тема"
-          className="shadow-card !border-transparent md:shadow-none md:!border-muted"
-          data-testid="task-topic-filter"
-          onChange={(event) => setTopicId(event.target.value)}
-        >
-          <option value="">Все темы</option>
-          {topicOptions((topics.data ?? []).filter((t) => !t.is_archived)).map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
+        <div className="max-w-full flex-[1_0_auto] md:w-60 md:flex-none">
+          <Select
+            value={topicId}
+            aria-label="Тема"
+            className="shadow-card !border-transparent md:shadow-none md:!border-muted"
+            data-testid="task-topic-filter"
+            onChange={(event) => setTopicId(event.target.value)}
+          >
+            <option value="">Все темы</option>
+            {topicOptions((topics.data ?? []).filter((t) => !t.is_archived)).map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        </div>
       </div>
       <Await resource={tasks} rows={6}>
         {(all) => (
