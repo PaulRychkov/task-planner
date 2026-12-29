@@ -61,7 +61,7 @@ export function workoutFacts(date: string, today: string, summary?: DaySummary):
   if (planned) {
     const names = planned.groups.map((g) => g.name.toLowerCase()).join(', ')
     const text = onlyNumbered(planned.title) && names ? `${planned.title}: ${names}` : planned.title
-    return { state: 'planned', text, short: planned.groups[0]?.name ?? firstWord(planned.title) }
+    return { state: 'planned', text, short: firstWord(planned.title) }
   }
   return date <= today ? { state: 'none', text: 'Тренировки нет', short: '' } : null
 }

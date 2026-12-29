@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, Dumbbell, Utensils } from 'lucide-react'
+import { Check, Utensils } from 'lucide-react'
 import { isOpen, titleOf } from '../../../../lib/occurrences'
 import type { Occurrence } from '../../../../types'
-import { cn } from '../../../../ui'
+import { Barbell, cn } from '../../../../ui'
 import type { DayFacts, WorkoutFacts } from './dayFacts'
 
 export interface StripActions {
@@ -122,7 +122,7 @@ function chipsOf({ date, facts, onOpen, onComplete, onRecords, onDay }: Omit<Unt
             {workout.state === 'done' ? (
               <Check size={14} strokeWidth={3} className="shrink-0 text-success" aria-hidden />
             ) : (
-              <Dumbbell size={14} className="shrink-0 text-ink2" aria-hidden />
+              <Barbell size={14} className="shrink-0 text-ink2" aria-hidden />
             )}
             <span className="truncate">{workout.text}</span>
           </span>

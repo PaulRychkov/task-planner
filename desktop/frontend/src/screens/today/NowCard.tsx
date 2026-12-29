@@ -40,7 +40,7 @@ export function NowCard({ lead, next, now, selected, busy, onOpen, onComplete }:
       <button type="button" data-testid="now-open" aria-label={`Открыть: ${title}`} onClick={onOpen} className="absolute inset-0 rounded-[inherit]" />
       <div className="pointer-events-none relative flex items-start gap-1 pr-4">
         <span className="pointer-events-auto flex pt-5">
-          <DoneButton lead inverted={going} occurrence={occurrence} onComplete={onComplete} busy={busy} />
+          <DoneButton inverted={going} occurrence={occurrence} onComplete={onComplete} busy={busy} />
         </span>
         <div className="min-w-0 flex-1">
           <p className={cn('text-secondary font-semibold', soft)}>{heading}</p>

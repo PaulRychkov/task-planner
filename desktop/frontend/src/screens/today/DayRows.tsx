@@ -1,10 +1,8 @@
-import { Check } from 'lucide-react'
 import { minutesToTime } from '../../lib/dates'
 import type { GoalItem, ScheduleItem } from '../../lib/dayPlan'
 import { duration } from '../../lib/format'
 import { isOpen, titleOf, topicLabel } from '../../lib/occurrences'
-import type { Occurrence } from '../../types'
-import { Progress, Row, cn } from '../../ui'
+import { Row, cn } from '../../ui'
 import { DoneButton } from './OccurrenceRow'
 
 interface DayRowProps {
@@ -13,77 +11,53 @@ interface DayRowProps {
   busy?: boolean
 }
 
-const CLOSED_WORD: Partial<Record<Occurrence['status'], string>> = {
-  completed: 'Состоялось',
-  skipped: 'Пропущено',
-}
-
-function scheduleLine(item: ScheduleItem): string {
-  const o = item.occurrence
-  const parts: string[] = []
-  const closed = CLOSED_WORD[o.status]
-  if (closed) parts.push(o.status === 'completed' && !item.block ? 'Сделано' : closed)
-  else if (item.moment === 'now') parts.push('Идёт сейчас')
-  const topic = topicLabel(o.task)
-  if (topic) parts.push(topic)
-  if (item.block) parts.push(duration(item.end - item.start))
-  return parts.join(' · ')
+export function RowValue({ children, tone, testid = 'row-value' }: { children: string; tone?: string; testid?: string }) {
+  return (
+    <span data-testid={testid} className={cn('whitespace-nowrap text-secondary font-medium tabular-nums', tone ?? 'text-ink2')}>
+      {children}
+    </span>
+  )
 }
 
 export function ScheduleRow({ item, onOpen, onComplete, busy }: DayRowProps & { item: ScheduleItem }) {
   const o = item.occurrence
   const current = item.moment === 'now' && isOpen(o)
   const faded = item.moment === 'past' || !isOpen(o)
+  const skipped = o.status === 'skipped'
+  const about = [topicLabel(o.task), item.block ? duration(item.end - item.start) : undefined].filter(Boolean).join(' · ')
   return (
     <Row
       testid="occurrence-row"
-      title={titleOf(o)}
-      secondary={scheduleLine(item)}
+      even
+      title={<span className="line-clamp-2">{titleOf(o)}</span>}
+      secondary={about || undefined}
       muted={faded}
       selected={current}
-      className={cn(current && 'before:absolute before:inset-y-0 before:left-0 before:w-1 before:rounded-[inherit] before:bg-bright')}
-      leading={
-        <span className="flex w-12 flex-col text-left tabular-nums leading-tight" data-testid="schedule-time">
-          <span className={cn('text-secondary font-medium', faded ? 'text-muted' : 'text-ink')}>{minutesToTime(item.start)}</span>
-          {item.block && <span className="text-caption text-muted">{minutesToTime(item.end)}</span>}
-        </span>
-      }
+      value={<RowValue tone={faded ? 'text-muted' : undefined}>{skipped ? 'пропущено' : current && item.block ? `идёт до ${minutesToTime(item.end % (24 * 60))}` : minutesToTime(item.start)}</RowValue>}
+      prefix={<DoneButton occurrence={o} onComplete={onComplete} busy={busy} />}
       onPress={onOpen}
-      value={item.block && o.status === 'completed' ? <Check size={20} className="text-success" role="img" aria-label="Состоялось" /> : undefined}
-      trailing={item.block ? undefined : <DoneButton occurrence={o} onComplete={onComplete} busy={busy} />}
     />
   )
 }
 
-function goalText(item: GoalItem): string {
-  return `${item.done} из ${item.target} мин`
-}
-
-export function GoalRow({ item, onOpen }: Pick<DayRowProps, 'onOpen'> & { item: GoalItem }) {
+export function GoalRow({ item, onOpen, onComplete, busy }: DayRowProps & { item: GoalItem }) {
   const o = item.occurrence
-  const reached = o.status === 'completed' || item.done >= item.target
   const skipped = o.status === 'skipped'
   return (
     <Row
       testid="occurrence-row"
-      wrap
-      title={
-        <span className="flex items-baseline justify-between gap-3">
-          <span className="min-w-0 break-words">{titleOf(o)}</span>
-          <span
-            data-testid="goal-progress"
-            className={cn('flex shrink-0 items-center gap-1 text-secondary tabular-nums', reached ? 'font-medium text-ink' : 'text-ink2')}
-          >
-            {skipped ? 'Пропущено' : reached ? <><Check size={16} className="text-success" aria-hidden />Готово</> : goalText(item)}
-          </span>
-        </span>
+      even
+      title={<span className="line-clamp-2">{titleOf(o)}</span>}
+      secondary={topicLabel(o.task)}
+      muted={!isOpen(o)}
+      value={
+        skipped ? (
+          <RowValue tone="text-muted">пропущено</RowValue>
+        ) : (
+          <RowValue testid="goal-progress">{`${item.done} / ${item.target} мин`}</RowValue>
+        )
       }
-      muted={!isOpen(o) && !reached}
-      secondary={
-        <span className="mt-2 block pb-1">
-          <Progress value={item.done} target={item.target} tone={reached ? 'ok' : 'plain'} label={`${titleOf(o)}: сделано`} />
-        </span>
-      }
+      prefix={<DoneButton goal={item} occurrence={o} onComplete={onComplete} busy={busy} />}
       onPress={onOpen}
     />
   )

@@ -74,6 +74,14 @@ export function HourColumn({ date, today, now, items, scale, compact, live, load
             style={{ top: topOf(scale, from), height: (length / 60) * scale.hourPx }}
           />
         ))}
+      {date === today && (
+        <span
+          data-testid={live ? 'now-line' : undefined}
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 h-0.5 bg-ink"
+          style={{ top: topOf(scale, now) - 1 }}
+        />
+      )}
       {placed.map(({ placed: p, occurrence }) => {
         const start = startOf(occurrence)!
         const end = start + durationOf(occurrence)
@@ -116,14 +124,7 @@ export function HourColumn({ date, today, now, items, scale, compact, live, load
         </div>
       )}
       {date === today && (
-        <span
-          data-testid={live ? 'now-line' : undefined}
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-ink"
-          style={{ top: topOf(scale, now) - 1 }}
-        >
-          <span className="absolute -left-1 -top-[3px] h-2 w-2 rounded-full bg-ink" />
-        </span>
+        <span aria-hidden className="pointer-events-none absolute -left-1 z-20 h-2 w-2 rounded-full bg-ink" style={{ top: topOf(scale, now) - 4 }} />
       )}
     </div>
   )

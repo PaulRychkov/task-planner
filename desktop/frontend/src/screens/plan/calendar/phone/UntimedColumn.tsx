@@ -4,7 +4,7 @@ import { isOpen, titleOf } from '../../../../lib/occurrences'
 import { cn } from '../../../../ui'
 import type { DayFacts } from './dayFacts'
 
-const LINES = 3
+const LINES = 4
 
 interface Line {
   key: string
@@ -30,7 +30,9 @@ function linesOf(facts: DayFacts): Line[] {
       tone: workout.state === 'done' ? 'bg-[#E7F6F1] text-ink' : workout.state === 'skipped' ? 'bg-fill text-muted line-through' : 'border border-bright bg-surface text-ink',
     })
   }
-  if (facts.goals) lines.push({ key: 'goals', text: facts.goals.short, label: facts.goals.text, goal: true, tone: 'bg-tint text-ink' })
+  for (const o of facts.goals?.items ?? []) {
+    lines.push({ key: o.id, text: titleOf(o), label: `цель: ${titleOf(o)}`, goal: true, tone: isOpen(o) ? 'bg-tint text-ink' : 'bg-fill text-muted line-through' })
+  }
   if (facts.food?.eaten) lines.push({ key: 'food', text: facts.food.short, tone: 'bg-fill text-ink2' })
   return lines
 }

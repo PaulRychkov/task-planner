@@ -1,9 +1,10 @@
 import type { DayPlan } from '../../lib/dayPlan'
 import { duration } from '../../lib/format'
+import { isOpen, titleOf, topicLabel } from '../../lib/occurrences'
 import type { Occurrence } from '../../types'
-import { List, Section } from '../../ui'
-import { GoalRow } from './DayRows'
-import { OccurrenceRow } from './OccurrenceRow'
+import { List, Row, Section } from '../../ui'
+import { GoalRow, RowValue } from './DayRows'
+import { DoneButton } from './OccurrenceRow'
 import { Timeline } from './Timeline'
 import type { OccurrenceActions } from './occurrenceActions'
 
@@ -36,33 +37,35 @@ export function DayView({ plan, date, today, now, actions, onOpen, quiet }: DayV
   const closedTasks = plan.tasks.filter((o) => o.status === 'completed').length
   return (
     <>
+      {plan.schedule.length > 0 && (
+        <Section compact={quiet} title="По времени" testid="day-schedule">
+          <Timeline items={plan.schedule} foldPast={now !== null} actions={actions} onOpen={onOpen} />
+        </Section>
+      )}
       {plan.tasks.length > 0 && (
-        <Section quiet={quiet} title="Дела" testid="day-tasks" action={<Note testid="tasks-note">{`${closedTasks} из ${plan.tasks.length} выполнено`}</Note>}>
+        <Section compact={quiet} title="Дела" testid="day-tasks" action={<Note testid="tasks-note">{`${closedTasks} из ${plan.tasks.length} выполнено`}</Note>}>
           <List>
             {plan.tasks.map((o) => (
-              <OccurrenceRow
+              <Row
                 key={o.id}
-                occurrence={o}
-                today={today}
-                showTime={false}
-                onOpen={() => onOpen(o)}
-                onComplete={() => actions.complete(o)}
-                busy={actions.busy}
+                testid="occurrence-row"
+                even
+                title={<span className="line-clamp-2">{titleOf(o)}</span>}
+                secondary={topicLabel(o.task)}
+                muted={!isOpen(o)}
+                value={o.status === 'skipped' ? <RowValue tone="text-muted">пропущено</RowValue> : undefined}
+                prefix={<DoneButton occurrence={o} onComplete={() => actions.complete(o)} busy={actions.busy} />}
+                onPress={() => onOpen(o)}
               />
             ))}
           </List>
         </Section>
       )}
-      {plan.schedule.length > 0 && (
-        <Section quiet={quiet} title="Распорядок" testid="day-schedule">
-          <Timeline items={plan.schedule} foldPast={now !== null} actions={actions} onOpen={onOpen} />
-        </Section>
-      )}
       {plan.goals.length > 0 && (
-        <Section quiet={quiet} title="Цели по времени" testid="day-goals" action={<Note testid="goals-note">{goalsNote(plan, date, today)}</Note>}>
+        <Section compact={quiet} title="Цели на день" testid="day-goals" action={<Note testid="goals-note">{goalsNote(plan, date, today)}</Note>}>
           <List>
             {plan.goals.map((item) => (
-              <GoalRow key={item.occurrence.id} item={item} onOpen={() => onOpen(item.occurrence)} />
+              <GoalRow key={item.occurrence.id} item={item} onOpen={() => onOpen(item.occurrence)} onComplete={() => actions.complete(item.occurrence)} busy={actions.busy} />
             ))}
           </List>
         </Section>

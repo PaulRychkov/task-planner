@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { LONG_TITLES, day, freezeClock, isPhone, noSideScroll, oatmeal, occurrenceOf, openPlan, pressBack, program, save, seedTask, shot } from './helpers'
+import { LONG_TITLES, chooseDay, day, freezeClock, isPhone, noSideScroll, oatmeal, occurrenceOf, openPlan, pressBack, program, save, seedTask, shot } from './helpers'
 
 test.beforeEach(async ({ request, page }) => {
   test.skip(!isPhone(page), 'phone only')
@@ -111,7 +111,7 @@ test('the grid opens at the current time today and at the first event on another
   await open(page)
   const hour = (await column(page).boundingBox())!.height / 24
   await expect.poll(async () => Math.round((await scrollTop(page)) / hour)).toBe(14)
-  await page.getByTestId(`cell-${day(1)}`).click()
+  await chooseDay(page, 1)
   await expect.poll(async () => (await block(page, 'Вечер', 1).boundingBox())!.y - (await page.getByTestId('time-scroll').boundingBox())!.y).toBeLessThan(hour * 1.5)
 })
 
@@ -230,7 +230,7 @@ test('a tap on a block opens the sheet, where it is completed, skipped or postpo
   await block(page, 'Приём').click()
   await page.getByTestId('sheet-postpone').click()
   await expect(block(page, 'Приём')).toHaveCount(0)
-  await page.getByTestId(`cell-${day(1)}`).click()
+  await chooseDay(page, 1)
   await expect(block(page, 'Приём', 1)).toBeVisible()
 })
 
@@ -260,7 +260,7 @@ test('the line above the grid holds to-dos, goals, the workout and food, and fol
   await page.getByTestId('sheet-close').click()
 
   await strip.getByTestId('goals-chip').click()
-  await page.getByTestId('day-sheet').getByTestId('day-goals').getByTestId('occurrence-row').filter({ hasText: 'Английский' }).locator('button').first().click()
+  await page.getByTestId('day-sheet').getByTestId('day-goals').getByTestId('occurrence-row').filter({ hasText: 'Английский' }).getByText('Английский').first().click()
   await expect(page.getByTestId('occurrence-sheet')).toContainText('Английский')
   expect(await pressBack(page)).toBe(true)
   expect(await pressBack(page)).toBe(true)
@@ -412,7 +412,7 @@ test('the title of a long block stays in sight while its middle is on screen', a
   expect(title.y - view.y).toBeLessThan(12)
 })
 
-test('at 130% text size on a narrow phone the header and the month wrap instead of cutting words', async ({ page, request }) => {
+test('at 130% text size on a narrow phone the header fits and every month entry stays on one line', async ({ page, request }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   await save(request, 'program', program)
   await seedTask(request, { title: 'Обед', time: '07:00', duration: 60 })
@@ -423,7 +423,7 @@ test('at 130% text size on a narrow phone the header and the month wrap instead 
   const cut = () =>
     page.evaluate(() =>
       Array.from(document.querySelectorAll<HTMLElement>('[data-testid="calendar-header"] :is(button, h2, [role="tablist"]), [data-testid="time-grid"] [aria-hidden] > span, [data-testid="month-grid"] [aria-current="date"] span span'))
-        .filter((el) => el.offsetParent !== null && !el.closest('[inert]'))
+        .filter((el) => el.offsetParent !== null && !el.closest('[inert]') && !el.hasAttribute('data-entry'))
         .filter((el) => {
           const box = el.getBoundingClientRect()
           return el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 ? true : box.left < -0.5 || box.right > window.innerWidth + 0.5
@@ -435,6 +435,12 @@ test('at 130% text size on a narrow phone the header and the month wrap instead 
     await noSideScroll(page)
     await expect.poll(cut, { message: view }).toEqual([])
   }
+  const entries = page.getByTestId('month-grid').locator('[aria-current="date"] [data-entry]')
+  await expect(entries.first()).toBeVisible()
+  const broken = await entries.evaluateAll((nodes) =>
+    nodes.filter((node) => getComputedStyle(node).whiteSpace !== 'nowrap' || node.scrollHeight > node.clientHeight + 1).map((node) => node.textContent),
+  )
+  expect(broken).toEqual([])
 })
 
 test('a long name keeps to its lines in the grid and in the month', async ({ page, request }) => {

@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { WEEKDAYS_SHORT, addMonths, fromISO, monthGrid, sameMonth, startOfMonth } from '../../../../lib/dates'
-import { isOpen, isTimed, titleOf } from '../../../../lib/occurrences'
+import { byDayOrder, isOpen, isOverdue, isTimed, titleOf } from '../../../../lib/occurrences'
 import type { Occurrence } from '../../../../types'
 import { cn } from '../../../../ui'
 import type { DaySummary } from '../../../../wellness'
-import { clampLines, useTextMetrics } from '../grid/scale'
+import { useTextMetrics } from '../grid/scale'
 import { dayLabel, dayMark, notable } from '../marks'
 import { workoutFacts } from './dayFacts'
 import { Pages } from './Pages'
@@ -30,27 +30,37 @@ interface Entry {
 
 const NUMBER_PX = 28
 const ENTRY_GAP_PX = 2
-const ENTRY_RATIO = 0.9
-const MAX_ENTRY_LINES = 3
-const ONE_LINE_LETTERS = 6
+
+const WORKOUT_TONE = {
+  done: 'bg-success/25 text-ink',
+  skipped: 'bg-fill text-muted line-through',
+  planned: 'bg-surface text-ink ring-1 ring-inset ring-success',
+}
+
+const WORKOUT_STATE = { done: 'выполнена', skipped: 'пропущена', planned: 'по плану' }
 
 function workoutEntry(date: string, today: string, summary?: DaySummary): Entry[] {
   const workout = workoutFacts(date, today, summary)
   if (!workout || workout.state === 'none') return []
-  const tone =
-    workout.state === 'done'
-      ? 'bg-[#D7F2E9] font-semibold text-ink'
-      : workout.state === 'skipped'
-        ? 'bg-fill text-muted line-through'
-        : 'bg-surface text-ink ring-1 ring-inset ring-bright'
-  const state = { done: 'выполнена', skipped: 'пропущена', planned: 'по плану' }[workout.state]
-  return [{ key: 'workout', text: workout.short, label: `${workout.short}, тренировка ${state}`, tone }]
+  const label = `${workout.short}, тренировка ${WORKOUT_STATE[workout.state]}`
+  return [{ key: 'workout', text: workout.short, label, tone: WORKOUT_TONE[workout.state] }]
 }
 
-function taskEntries(items: Occurrence[]): Entry[] {
+function taskTone(o: Occurrence, today: string): string {
+  if (o.status === 'skipped') return 'bg-fill text-muted line-through'
+  if (isOverdue(o, today)) return 'bg-danger/10 text-ink ring-1 ring-inset ring-danger'
+  const closed = !isOpen(o)
+  if (isTimed(o)) return closed || o.date < today ? 'bg-light/30 text-ink2' : 'bg-accent text-white'
+  return closed ? 'bg-bright/10 text-ink2' : 'bg-bright/25 text-ink'
+}
+
+const inCellOrder = (a: Occurrence, b: Occurrence): number =>
+  Number(!isOpen(a)) - Number(!isOpen(b)) || Number(!isTimed(a)) - Number(!isTimed(b)) || byDayOrder(a, b)
+
+function taskEntries(items: Occurrence[], today: string): Entry[] {
   return notable(items)
-    .sort((a, b) => Number(!isTimed(a)) - Number(!isTimed(b)))
-    .map((o) => ({ key: o.id, text: titleOf(o), label: titleOf(o), tone: isOpen(o) ? 'bg-tint-press text-ink' : 'bg-fill text-muted line-through' }))
+    .sort(inCellOrder)
+    .map((o) => ({ key: o.id, text: titleOf(o), label: titleOf(o), tone: taskTone(o, today) }))
 }
 
 function weeksOf(month: string): string[][] {
@@ -58,37 +68,27 @@ function weeksOf(month: string): string[][] {
   return Array.from({ length: 6 }, (_, i) => cells.slice(i * 7, i * 7 + 7)).filter((week) => week.some((date) => sameMonth(date, month)))
 }
 
-function Entries({ entries, room, dim }: { entries: Entry[]; room: number; dim: boolean }) {
+function Entries({ entries, room, height, dim }: { entries: Entry[]; room: number; height: number; dim: boolean }) {
   const overflow = entries.length > room
   const shown = overflow ? entries.slice(0, Math.max(0, room - 1)) : entries
-  let spare = overflow ? 0 : room - entries.length
-  const lines = new Map(shown.map((entry) => [entry.key, 1]))
-  const longest = [...shown].sort((a, b) => b.text.length - a.text.length).filter((entry) => entry.text.length > ONE_LINE_LETTERS)
-  for (let line = 2; line <= MAX_ENTRY_LINES; line++)
-    for (const entry of longest) {
-      if (spare <= 0) break
-      lines.set(entry.key, line)
-      spare -= 1
-    }
+  const line = { height, lineHeight: `${height}px` }
   return (
     <span className={cn('mt-0.5 flex min-w-0 flex-col', dim && 'opacity-50')} style={{ gap: ENTRY_GAP_PX }}>
-      {shown.map((entry) => {
-        const count = lines.get(entry.key)!
-        return (
-          <span
-            key={entry.key}
-            className={cn(
-              'min-w-0 shrink-0 overflow-hidden rounded px-px text-left text-[calc(11px*var(--fs,1))] leading-[1.3] tracking-tight',
-              count > 1 ? 'hyphens-auto break-words' : 'block whitespace-nowrap',
-              entry.tone,
-            )}
-            style={count > 1 ? clampLines(count) : undefined}
-          >
-            {entry.text}
-          </span>
-        )
-      })}
-      {overflow && <span className="px-0.5 text-left text-[calc(11px*var(--fs,1))] leading-[1.3] text-muted">+{entries.length - shown.length}</span>}
+      {shown.map((entry) => (
+        <span
+          key={entry.key}
+          data-entry
+          className={cn('block min-w-0 shrink-0 overflow-hidden whitespace-nowrap rounded px-0.5 text-left text-[calc(11px*var(--fs,1))] font-medium tracking-tight', entry.tone)}
+          style={line}
+        >
+          {entry.text}
+        </span>
+      ))}
+      {overflow && (
+        <span className="truncate px-0.5 text-left text-[calc(11px*var(--fs,1))] font-semibold text-muted" style={line}>
+          ещё {entries.length - shown.length}
+        </span>
+      )}
     </span>
   )
 }
@@ -96,6 +96,7 @@ function Entries({ entries, room, dim }: { entries: Entry[]; room: number; dim: 
 function MonthPage({ month, live, selected, today, data, byDate, sport, onDrill }: Omit<MonthPaneProps, 'onShift'> & { month: string; live: boolean }) {
   const weeks = weeksOf(month)
   const { linePx } = useTextMetrics()
+  const entryPx = Math.ceil(linePx) - 1
   const page = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(3)
 
@@ -104,13 +105,13 @@ function MonthPage({ month, live, selected, today, data, byDate, sport, onDrill 
     if (!node) return
     const measure = () => {
       const cell = node.clientHeight / weeks.length
-      setRoom(Math.max(1, Math.floor((cell - NUMBER_PX) / (linePx * ENTRY_RATIO + ENTRY_GAP_PX))))
+      setRoom(Math.max(1, Math.floor((cell - NUMBER_PX) / (entryPx + ENTRY_GAP_PX))))
     }
     const observer = new ResizeObserver(measure)
     observer.observe(node)
     measure()
     return () => observer.disconnect()
-  }, [weeks.length, linePx])
+  }, [weeks.length, entryPx])
 
   return (
     <div ref={page} className="grid h-full grid-cols-7" style={{ gridTemplateRows: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
@@ -118,7 +119,7 @@ function MonthPage({ month, live, selected, today, data, byDate, sport, onDrill 
         const items = byDate.get(date) ?? []
         const summary = data.summaries.get(date)
         const inMonth = sameMonth(date, month)
-        const entries = [...(sport ? workoutEntry(date, today, summary) : []), ...taskEntries(items)]
+        const entries = [...(sport ? workoutEntry(date, today, summary) : []), ...taskEntries(items, today)]
         return (
           <button
             key={date}
@@ -143,7 +144,7 @@ function MonthPage({ month, live, selected, today, data, byDate, sport, onDrill 
             >
               {fromISO(date).getDate()}
             </span>
-            <Entries entries={entries} room={room} dim={!inMonth} />
+            <Entries entries={entries} room={room} height={entryPx} dim={!inMonth} />
           </button>
         )
       })}

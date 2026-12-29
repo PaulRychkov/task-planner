@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { chooseDay, completeVia, day, isPhone, occurrenceOf, openSection, pressBack, seedTask, seedTopic } from './helpers'
+import { chooseDay, completeVia, day, isPhone, occurrenceOf, openSection, pressBack, seedTask, seedTopic, openPlan } from './helpers'
 
 test.beforeEach(async ({ request }) => {
   expect((await request.post('/__test/reset')).ok()).toBeTruthy()
@@ -97,8 +97,7 @@ test('a lost connection is shown as a thin line and disappears when it returns',
 test('the planned day opens in the calendar when a date is chosen', async ({ page, request }) => {
   await seedTask(request, { title: 'Встреча по проекту', shift: 2, time: '15:00' })
   await page.goto('/')
-  await openSection(page, 'plan')
-  await page.getByTestId('plan-tab-calendar').click()
+  await openPlan(page, 'calendar')
   await chooseDay(page, 2)
   await expect(page.getByTestId(isPhone(page) ? `time-column-${day(2)}` : 'day-panel')).toContainText('Встреча по проекту')
 })

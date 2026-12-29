@@ -56,12 +56,26 @@ export function TasksPane({ onEdit }: TasksPaneProps) {
 
   return (
     <div data-testid="tasks-pane" className="md:max-w-[720px]">
-      <div className="grid grid-cols-[minmax(0,1fr)_128px] gap-2 pb-4 md:grid-cols-[minmax(0,1fr)_240px]">
+      <div className="grid grid-cols-[minmax(0,1fr)_128px] gap-2 md:grid-cols-[minmax(0,1fr)_240px] md:pb-2">
         <div className="relative">
           <Search size={20} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-          <TextInput type="search" value={query} placeholder="Найти задачу" aria-label="Найти задачу" className="pl-10" data-testid="task-search" onChange={(event) => setQuery(event.target.value)} />
+          <TextInput
+            type="search"
+            value={query}
+            placeholder="Найти задачу"
+            aria-label="Найти задачу"
+            className="pl-10 shadow-card !border-transparent md:shadow-none md:!border-muted"
+            data-testid="task-search"
+            onChange={(event) => setQuery(event.target.value)}
+          />
         </div>
-        <Select value={topicId} aria-label="Тема" data-testid="task-topic-filter" onChange={(event) => setTopicId(event.target.value)}>
+        <Select
+          value={topicId}
+          aria-label="Тема"
+          className="shadow-card !border-transparent md:shadow-none md:!border-muted"
+          data-testid="task-topic-filter"
+          onChange={(event) => setTopicId(event.target.value)}
+        >
           <option value="">Все темы</option>
           {topicOptions((topics.data ?? []).filter((t) => !t.is_archived)).map((option) => (
             <option key={option.id} value={option.id}>
@@ -75,11 +89,11 @@ export function TasksPane({ onEdit }: TasksPaneProps) {
           <>
             {groups.map((group) =>
               COLLAPSED.includes(group.key) ? (
-                <div key={group.key} className="mt-6" data-testid={`group-${group.key}`}>
+                <div key={group.key} className="mt-3" data-testid={`group-${group.key}`}>
                   <Disclosure title={`${group.title} · ${group.items.length}`}>{list(group)}</Disclosure>
                 </div>
               ) : (
-                <Section key={group.key} title={group.title} count={group.items.length} testid={`group-${group.key}`}>
+                <Section compact key={group.key} title={group.title} count={group.items.length} testid={`group-${group.key}`} className="first:mt-3">
                   {list(group)}
                 </Section>
               ),

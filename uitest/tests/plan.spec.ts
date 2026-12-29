@@ -16,7 +16,7 @@ async function cellOf(page: Page, shift: number) {
 const row = (page: Page, title: string) => page.getByTestId('day-panel').getByTestId('occurrence-row').filter({ hasText: title })
 
 async function openRow(page: Page, title: string) {
-  await row(page, title).locator('button').first().click()
+  await row(page, title).getByText(title).first().click()
   await expect(page.getByTestId('occurrence-sheet')).toBeVisible()
 }
 
@@ -50,7 +50,7 @@ test('a day is chosen with a tap and its tasks are completed, skipped or postpon
   await openRow(page, 'Купить подарок')
   await page.getByTestId('sheet-skip').click()
   await page.getByTestId('skip-confirm').click()
-  await expect(row(page, 'Купить подарок')).toContainText('Пропущено')
+  await expect(row(page, 'Купить подарок')).toContainText('пропущено')
 
   await openRow(page, 'Отправить документы')
   await page.getByTestId('sheet-postpone').click()
@@ -180,7 +180,7 @@ test('routines never mark the month, one-off tasks do, and a day panel sorts rou
   await expect(panel.getByTestId('day-tasks').getByTestId('occurrence-row')).toHaveCount(1)
   await expect(panel.getByTestId('day-goals')).toContainText('Английский')
   await expect(panel.getByTestId('day-schedule').getByTestId('occurrence-row')).toHaveCount(3)
-  await expect(panel.getByTestId('day-schedule').getByTestId('occurrence-done')).toHaveCount(0)
+  await expect(panel.getByTestId('day-schedule').getByTestId('occurrence-done')).toHaveCount(3)
   if ((await page.getByTestId('calendar-today').count()) > 0) await page.getByTestId('calendar-today').click()
   await page.getByTestId(`cell-${day()}`).click()
   await expect(panel.getByTestId('day-tasks')).toHaveCount(0)

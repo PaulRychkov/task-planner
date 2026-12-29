@@ -1,7 +1,7 @@
 import { memo, type PointerEvent } from 'react'
 import { Check } from 'lucide-react'
 import { minutesToTime } from '../../../../lib/dates'
-import { durationOf, startOf, titleOf } from '../../../../lib/occurrences'
+import { durationOf, isRoutine, startOf, titleOf } from '../../../../lib/occurrences'
 import { cssEdge, type Placed } from '../../../../lib/overlap'
 import type { Occurrence } from '../../../../types'
 import { cn } from '../../../../ui'
@@ -44,6 +44,8 @@ const RAISED: Record<Tone, string> = {
   done: 'border-success bg-surface text-ink ring-1 ring-success',
   skipped: 'border-dashed border-slate-300 bg-surface text-muted ring-1 ring-slate-200',
 }
+
+const SOLID = 'border-accent bg-accent text-white'
 
 const STATE_WORD: Record<Tone, string> = {
   open: '',
@@ -96,13 +98,15 @@ function Block({ occurrence, placed, scale, compact, past, current, lifted, live
   const range = rangeText(start, length)
   const title = titleOf(occurrence)
   const sides = compact ? 'inset-x-1' : 'inset-x-1.5'
+  const solid = !isRoutine(occurrence) && (tone === 'open' || tone === 'now')
+  const faint = solid ? 'text-white/90' : 'text-ink2'
   const textStyle = placed.textShare < 1 ? { maxWidth: `${placed.textShare * 100}%` } : undefined
 
   const heading = (
     <span className={cn('shrink-0 overflow-hidden break-words font-semibold', tiny && 'leading-none', tone === 'skipped' && 'line-through')} style={{ ...clampLines(lines), ...textStyle }}>
       {tone === 'done' && <Check size={12} strokeWidth={3} className="mr-0.5 inline-block align-[-1px] text-success" aria-hidden />}
       {title}
-      {!stacked && !compact && <span className="ml-1.5 text-caption font-normal tabular-nums text-ink2">{range}</span>}
+      {!stacked && !compact && <span className={cn('ml-1.5 text-caption font-normal tabular-nums', faint)}>{range}</span>}
     </span>
   )
 
@@ -121,7 +125,7 @@ function Block({ occurrence, placed, scale, compact, past, current, lifted, live
         'absolute overflow-clip rounded-lg border-l-[3px] text-left',
         compact ? 'text-caption' : 'text-secondary',
         tiny && 'text-[calc(11px*var(--fs,1))] leading-none',
-        placed.depth > 0 ? RAISED[tone] : FLAT[tone],
+        solid ? cn(SOLID, placed.depth > 0 && 'ring-1 ring-surface', tone === 'now' && 'ring-2 ring-inset ring-light') : placed.depth > 0 ? RAISED[tone] : FLAT[tone],
         lifted && 'opacity-30',
       )}
       style={{ top, height, left: cssEdge(placed.left, 1), width: cssEdge(placed.width, -GAP_PX), zIndex: placed.depth }}
@@ -130,7 +134,7 @@ function Block({ occurrence, placed, scale, compact, past, current, lifted, live
         {stacked ? (
           <span className="sticky top-0.5 flex min-w-0 flex-col">
             {heading}
-            <span className="flex shrink-0 flex-wrap overflow-hidden whitespace-nowrap text-caption tabular-nums text-ink2" style={{ ...textStyle, height: scale.linePx }}>
+            <span className={cn('flex shrink-0 flex-wrap overflow-hidden whitespace-nowrap text-caption tabular-nums', faint)} style={{ ...textStyle, height: scale.linePx }}>
               <span>{minutesToTime(start)}</span>
               <span>{range.slice(minutesToTime(start).length)}</span>
             </span>
@@ -141,7 +145,7 @@ function Block({ occurrence, placed, scale, compact, past, current, lifted, live
       </span>
       {stripsBetween(placed, scale, top, height, titleLine + 4).map((strip) => (
         <span key={strip.top} data-testid={live ? 'block-again' : undefined} aria-hidden className={cn('absolute py-0.5', sides)} style={strip}>
-          <span className="sticky top-0.5 block truncate text-ink2">{title}</span>
+          <span className={cn('sticky top-0.5 block truncate', faint)}>{title}</span>
         </span>
       ))}
     </button>

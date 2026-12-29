@@ -65,7 +65,10 @@ export async function chooseDay(page: Page, shift: number): Promise<void> {
 
 export async function openPlan(page: Page, tab: 'calendar' | 'tasks' = 'calendar'): Promise<void> {
   await openSection(page, 'plan')
-  await page.getByTestId(`plan-tab-${tab}`).click()
+  const control = page.getByTestId(`plan-tab-${tab}`)
+  const already = page.getByTestId(tab === 'calendar' ? 'calendar-header' : 'tasks-pane')
+  await expect(control.or(already).first()).toBeVisible()
+  if ((await control.count()) > 0) await control.click()
 }
 
 const SHOT_MAX_HEIGHT = 3200

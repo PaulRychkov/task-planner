@@ -1,9 +1,9 @@
-import { relativeDay } from '../../../lib/dates'
-import { duration } from '../../../lib/format'
+import { Repeat } from 'lucide-react'
+import { dayShort, daysBetween, minutesToTime } from '../../../lib/dates'
 import { describeRecurrence } from '../../../lib/recurrence'
-import { isBlock, taskRange, timeLabel, topicLabel } from '../../../lib/occurrences'
-import { Row } from '../../../ui'
-import { DoneButton } from '../../today/OccurrenceRow'
+import { isGoal, isOpen, isRoutineTask, taskIsGoal, taskIsTimed, topicLabel } from '../../../lib/occurrences'
+import { DoneMark, Mark, Row, cn } from '../../../ui'
+import { DoneButton, type Goal } from '../../today/OccurrenceRow'
 import type { TaskGroup, TaskItem } from './groupTasks'
 
 interface TaskRowProps {
@@ -15,26 +15,69 @@ interface TaskRowProps {
   busy: boolean
 }
 
-function secondary(item: TaskItem, group: TaskGroup['key'], today: string): string {
+const REPEATING: TaskGroup['key'][] = ['goals', 'schedule']
+
+function goalOf({ task, occurrence }: TaskItem): Goal | undefined {
+  const goal = occurrence ? isGoal(occurrence) : taskIsGoal(task)
+  if (!goal) return undefined
+  return { done: Math.max(0, occurrence?.progress_minutes ?? 0), target: task.effort_minutes ?? 0 }
+}
+
+function canMark({ occurrence }: TaskItem, group: TaskGroup['key'], today: string): boolean {
+  if (!occurrence || !isOpen(occurrence)) return false
+  return !REPEATING.includes(group) || occurrence.date <= today
+}
+
+function dayWord(date: string, today: string): string {
+  const diff = daysBetween(today, date)
+  if (diff === -1) return 'Вчера'
+  if (diff === 1) return 'Завтра'
+  return diff === 0 ? '' : dayShort(date)
+}
+
+function valueText(item: TaskItem, group: TaskGroup['key'], today: string): string {
   const { task, occurrence } = item
-  const repeat = task.recurrence_kind === 'once' ? '' : describeRecurrence(task)
-  if (group === 'goals') return [duration(task.effort_minutes ?? 0), repeat].join(' · ')
-  if (group === 'schedule') return [taskRange(task), topicLabel(task), repeat].filter(Boolean).join(' · ')
-  const when = occurrence && group !== 'today' ? `${relativeDay(occurrence.date, today)}${timeLabel(occurrence) ? `, ${timeLabel(occurrence)}` : ''}` : ''
-  return [when, topicLabel(task), repeat].filter(Boolean).join(' · ')
+  if (group === 'done' || group === 'off') return ''
+  const goal = goalOf(item)
+  const clock = taskIsTimed(task) ? minutesToTime(task.start_time_minutes!) : ''
+  const day = occurrence && !REPEATING.includes(group) ? dayWord(occurrence.date, today) : ''
+  const amount = goal ? (occurrence?.date === today ? `${goal.done} / ${goal.target} мин` : `${goal.target} мин`) : ''
+  return [day, amount || clock].filter(Boolean).join(', ')
+}
+
+function secondaryText({ task }: TaskItem, group: TaskGroup['key']): string | undefined {
+  if (REPEATING.includes(group) && isRoutineTask(task)) return describeRecurrence(task)
+  return topicLabel(task)
 }
 
 export function TaskRow({ item, group, today, onOpen, onComplete, busy }: TaskRowProps) {
-  const closable = item.occurrence && (group === 'overdue' || group === 'today') && !isBlock(item.occurrence)
+  const { task, occurrence } = item
+  const value = valueText(item, group, today)
+  const closed = group === 'done' || group === 'off'
+  const mark =
+    group === 'done' ? (
+      <DoneMark />
+    ) : canMark(item, group, today) ? (
+      <DoneButton occurrence={occurrence!} goal={goalOf(item)} onComplete={onComplete} busy={busy} />
+    ) : (
+      <Mark>
+        {isRoutineTask(task) ? <Repeat size={20} className="text-muted" aria-hidden /> : <span className="h-2 w-2 rounded-full bg-light" aria-hidden />}
+      </Mark>
+    )
   return (
     <Row
       testid="task-row"
-      title={item.task.title}
-      secondary={secondary(item, group, today)}
-      muted={group === 'done' || group === 'off'}
+      even
+      title={<span className="line-clamp-2">{task.title}</span>}
+      secondary={secondaryText(item, group)}
+      value={
+        value ? (
+          <span className={cn('whitespace-nowrap text-secondary font-medium tabular-nums', group === 'overdue' ? 'text-danger' : 'text-ink2')}>{value}</span>
+        ) : undefined
+      }
+      muted={closed}
       onPress={onOpen}
-      chevron={!closable}
-      trailing={closable ? <DoneButton occurrence={item.occurrence!} onComplete={onComplete} busy={busy} /> : undefined}
+      prefix={mark}
     />
   )
 }

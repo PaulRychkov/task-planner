@@ -1,11 +1,11 @@
+import { CalendarDays } from 'lucide-react'
 import type { FeatureSwitches } from '../../features'
 import { selectPlanTab, useRoute, type PlanTab } from '../../nav/router'
 import { OfflineLine, Screen } from '../../shell/Screen'
-import { AddAction, Segmented, useDesktop } from '../../ui'
+import { AddAction, IconButton, Segmented, useDesktop } from '../../ui'
 import { CalendarPane } from './calendar/CalendarPane'
 import { PhoneCalendar } from './calendar/phone/PhoneCalendar'
 import { useTaskEditor } from './editor/useTaskEditor'
-import { PlanBar } from './PlanBar'
 import { TasksPane } from './tasks/TasksPane'
 
 const TABS: { value: PlanTab; label: string; testid: string }[] = [
@@ -17,14 +17,15 @@ export default function PlanScreen({ features }: { features: FeatureSwitches }) 
   const desktop = useDesktop()
   const { planTab } = useRoute()
   const editor = useTaskEditor()
-  const tabs = <Segmented value={planTab} options={TABS} onChange={selectPlanTab} label="Раздел плана" className={desktop ? undefined : '!p-0.5'} />
   const add = <AddAction label="Добавить задачу" onClick={() => editor.open(null)} testid="task-add" />
   const tasks = <TasksPane onEdit={(task) => editor.open(task)} />
 
   if (desktop) {
     return (
       <Screen testid="plan-screen" title="План" width="wide" actions={add}>
-        <div className="pb-4">{tabs}</div>
+        <div className="pb-4">
+          <Segmented value={planTab} options={TABS} onChange={selectPlanTab} label="Раздел плана" />
+        </div>
         {planTab === 'calendar' ? (
           <CalendarPane features={features} onAdd={(date) => editor.open(null, date)} onEdit={(task) => editor.open(task)} />
         ) : (
@@ -41,7 +42,7 @@ export default function PlanScreen({ features }: { features: FeatureSwitches }) 
       {planTab === 'calendar' ? (
         <PhoneCalendar
           features={features}
-          tabs={tabs}
+          onTasks={() => selectPlanTab('tasks')}
           draft={editor.slot}
           onAdd={(date) => editor.open(null, date)}
           onSlot={(date, start) => editor.open(null, date, start)}
@@ -50,10 +51,14 @@ export default function PlanScreen({ features }: { features: FeatureSwitches }) 
       ) : (
         <>
           <header className="sticky top-0 z-20 border-b border-hairline bg-surface pt-[env(safe-area-inset-top,0px)]">
-            <PlanBar tabs={tabs}>{add}</PlanBar>
+            <div className="flex min-h-14 items-center gap-1 px-2">
+              <h2 className="min-w-0 flex-1 truncate pl-2 text-title font-bold">Задачи</h2>
+              <IconButton icon={CalendarDays} label="Календарь" onClick={() => selectPlanTab('calendar')} data-testid="plan-tab-calendar" />
+              {add}
+            </div>
           </header>
           <OfflineLine />
-          <div className="px-4 pb-6 pt-3">{tasks}</div>
+          <div className="px-4 pb-24 pt-3">{tasks}</div>
         </>
       )}
       {editor.element}

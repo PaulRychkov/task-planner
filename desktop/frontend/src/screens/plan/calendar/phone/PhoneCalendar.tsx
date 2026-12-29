@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import type { FeatureSwitches } from '../../../../features'
 import { addDays, addMonths, fromISO, monthTitle, sameMonth } from '../../../../lib/dates'
 import { useToday } from '../../../../lib/useToday'
@@ -18,7 +18,7 @@ import { useRangeData } from './useRangeData'
 
 interface PhoneCalendarProps {
   features: FeatureSwitches
-  tabs: ReactNode
+  onTasks: () => void
   draft: Slot | null
   onAdd: (date: string) => void
   onSlot: (date: string, start: number) => void
@@ -39,7 +39,7 @@ function titleFor(selected: string, today: string): string {
   return fromISO(selected).getFullYear() === fromISO(today).getFullYear() ? title.replace(/\s\d{4}$/, '') : title
 }
 
-export function PhoneCalendar({ features, tabs, draft, onAdd, onSlot, onEdit }: PhoneCalendarProps) {
+export function PhoneCalendar({ features, onTasks, draft, onAdd, onSlot, onEdit }: PhoneCalendarProps) {
   const today = useToday()
   const [selected, setSelected] = useState(today)
   const [chosen, setChosen] = useState<PhoneView>(remembered)
@@ -81,15 +81,16 @@ export function PhoneCalendar({ features, tabs, draft, onAdd, onSlot, onEdit }: 
   return (
     <div data-testid="calendar-pane" className="flex min-h-0 grow flex-col">
       <PhoneHeader
-        tabs={tabs}
-        add={<AddAction label="Добавить задачу" onClick={() => onAdd(addDate)} testid="task-add" />}
         today={today}
+        away={selected !== today}
         title={titleFor(selected, today)}
         view={view}
         onToday={() => goTo(today)}
         onPick={() => setPanel({ kind: 'picker' })}
         onView={choose}
+        onTasks={onTasks}
       />
+      <AddAction label="Добавить задачу" onClick={() => onAdd(addDate)} testid="task-add" />
       <OfflineLine />
       {view === 'month' ? (
         <MonthPane

@@ -70,7 +70,7 @@ export function DayList({ groups, effort, today, now, actions, selected, overdue
         title={<span className="line-clamp-2">{titleOf(occurrence)}</span>}
         secondary={topicLabel(occurrence.task)}
         value={<Value entry={entry} today={today} />}
-        prefix={<DoneButton lead goal={goal} occurrence={occurrence} onComplete={() => actions.complete(occurrence)} busy={actions.busy} />}
+        prefix={<DoneButton goal={goal} occurrence={occurrence} onComplete={() => actions.complete(occurrence)} busy={actions.busy} />}
         onPress={() => onOpen(occurrence)}
       />
     )
