@@ -3,7 +3,7 @@ import { useConnectionWatch } from '../data/connection'
 import { useFeatures } from '../features'
 import { useLifecycle } from '../lifecycle'
 import { useRoute } from '../nav/router'
-import { ToastHost, useDesktop } from '../ui'
+import { ADD_DOCK_ID, ToastHost, useDesktop } from '../ui'
 import { CloseDialog } from './CloseDialog'
 import { Rail } from './Rail'
 import { ScreenSwitch } from './ScreenSwitch'
@@ -42,7 +42,12 @@ export default function AppShell() {
         <main className="flex min-w-0 flex-1 flex-col">
           <ScreenSwitch screen={screen} features={features} lifecycle={lifecycle} desktop={desktop} />
         </main>
-        {!desktop && <TabBar items={nav.tabs} active={screen} />}
+        {!desktop && (
+          <div className="sticky bottom-0 z-30">
+            <div id={ADD_DOCK_ID} className="relative h-0" />
+            <TabBar items={nav.tabs} active={screen} />
+          </div>
+        )}
       </div>
       <ToastHost />
       {lifecycle.question && <CloseDialog question={lifecycle.question} onDone={() => lifecycle.ask(null)} />}

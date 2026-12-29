@@ -11,7 +11,7 @@ export function TabBar({ items, active }: TabBarProps) {
   return (
     <nav
       aria-label="Разделы"
-      className="sticky bottom-0 z-30 flex border-t border-hairline bg-surface pb-[env(safe-area-inset-bottom,0px)]"
+      className="flex border-t border-hairline bg-surface pb-[env(safe-area-inset-bottom,0px)]"
     >
       {items.map((item) => {
         const Icon = item.icon

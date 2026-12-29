@@ -8,6 +8,10 @@ interface RowProps {
   leading?: ReactNode
   value?: ReactNode
   trailing?: ReactNode
+  bar?: ReactNode
+  prefix?: ReactNode
+  current?: boolean
+  expanded?: boolean
   chevron?: boolean
   dense?: boolean
   wrap?: boolean
@@ -21,7 +25,7 @@ interface RowProps {
 }
 
 export function List({ children, className, testid, flush }: { children: ReactNode; className?: string; testid?: string; flush?: boolean }) {
-  const frame = flush ? 'border-y border-hairline bg-surface' : 'rounded-2xl border border-hairline bg-surface md:rounded-xl [&>li:first-child]:rounded-t-[15px] [&>li:last-child]:rounded-b-[15px] md:[&>li:first-child]:rounded-t-[11px] md:[&>li:last-child]:rounded-b-[11px]'
+  const frame = flush ? 'border-y border-hairline bg-surface' : 'rounded-2xl bg-surface shadow-card md:rounded-xl md:border md:border-hairline md:shadow-none [&>li:first-child]:rounded-t-2xl [&>li:last-child]:rounded-b-2xl md:[&>li:first-child]:rounded-t-[11px] md:[&>li:last-child]:rounded-b-[11px]'
   return (
     <ul data-testid={testid} className={cn(frame, className)}>
       {children}
@@ -35,6 +39,10 @@ export function Row({
   leading,
   value,
   trailing,
+  bar,
+  prefix,
+  current,
+  expanded,
   chevron,
   dense,
   wrap,
@@ -58,12 +66,15 @@ export function Row({
     </>
   )
   const area = cn(
-    'flex min-w-0 flex-1 items-center gap-3 px-4 py-2',
+    'flex min-w-0 flex-1 items-center gap-3',
+    bar ? 'py-4 md:py-2' : 'py-2',
+    prefix ? 'pl-1 pr-4' : 'px-4',
     dense ? 'min-h-12 md:min-h-9' : 'min-h-14 md:min-h-11',
   )
   return (
     <li
       data-testid={testid}
+      aria-current={current ? 'time' : undefined}
       onContextMenu={
         onLongPress
           ? (event) => {
@@ -73,16 +84,19 @@ export function Row({
           : undefined
       }
       className={cn(
-        'relative flex items-center after:absolute after:bottom-0 after:left-4 after:right-0 after:h-px after:bg-hairline last:after:hidden',
+        'relative flex items-center after:absolute after:bottom-0 after:right-0 after:h-px after:bg-hairline last:after:hidden',
+        prefix ? 'after:left-[52px]' : 'after:left-4',
         selected && 'bg-tint',
         className,
       )}
     >
+      {prefix}
       {onPress ? (
         <button
           type="button"
           onClick={onPress}
           aria-label={pressLabel}
+          aria-expanded={expanded}
           className={cn(area, 'rounded-[inherit] text-left transition-colors', selected ? 'active:bg-tint-press' : 'active:bg-tint hover:bg-fill')}
         >
           {body}
@@ -91,6 +105,7 @@ export function Row({
         <div className={area}>{body}</div>
       )}
       {trailing}
+      {bar && <div className={cn('pointer-events-none absolute bottom-2 right-4 md:bottom-1', prefix ? 'left-14 md:left-12' : 'left-4')}>{bar}</div>}
     </li>
   )
 }

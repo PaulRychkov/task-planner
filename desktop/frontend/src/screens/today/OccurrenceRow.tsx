@@ -3,7 +3,7 @@ import { relativeDay } from '../../lib/dates'
 import { duration } from '../../lib/format'
 import { isOpen, timeLabel, titleOf, topicLabel } from '../../lib/occurrences'
 import type { Occurrence } from '../../types'
-import { Row, cn } from '../../ui'
+import { DONE_TONE, MARK_SLOT, Row, cn } from '../../ui'
 
 interface OccurrenceRowProps {
   occurrence: Occurrence
@@ -33,7 +33,9 @@ export function secondaryLine(occurrence: Occurrence, today: string, showDate?: 
   return parts.join(' · ')
 }
 
-export function DoneButton({ occurrence, onComplete, busy }: { occurrence: Occurrence; onComplete: () => void; busy?: boolean }) {
+const TRAILING_SLOT = 'mr-1.5 flex h-12 w-12 shrink-0 items-center justify-center md:mr-3 md:h-9 md:w-9'
+
+export function DoneButton({ occurrence, onComplete, busy, lead }: { occurrence: Occurrence; onComplete: () => void; busy?: boolean; lead?: boolean }) {
   const completed = occurrence.status === 'completed'
   const open = isOpen(occurrence)
   return (
@@ -44,12 +46,12 @@ export function DoneButton({ occurrence, onComplete, busy }: { occurrence: Occur
       aria-pressed={completed}
       disabled={!(open || completed) || busy}
       onClick={onComplete}
-      className="mr-1.5 flex h-12 w-12 shrink-0 items-center justify-center md:mr-3 md:h-9 md:w-9"
+      className={lead ? MARK_SLOT : TRAILING_SLOT}
     >
       <span
         className={cn(
           'flex h-7 w-7 items-center justify-center rounded-full border-2 transition-colors',
-          completed ? 'border-accent bg-accent text-white' : open ? 'border-muted' : 'border-hairline',
+          completed ? (lead ? DONE_TONE : 'border-accent bg-accent text-white') : open ? 'border-muted' : 'border-hairline',
         )}
       >
         {completed && <Check size={18} aria-hidden />}

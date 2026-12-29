@@ -2,7 +2,12 @@
 <resources>
     <style name="Theme.Tasks" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">@color/canvas</item>
+        <item name="android:navigationBarColor">@color/surface</item>
+        <item name="android:windowBackground">@drawable/window_background</item>
+        <item name="android:windowSplashScreenBackground">@color/surface</item>
     </style>
     <color name="surface">#FFFFFF</color>
+    <color name="canvas">#F8FAFC</color>
 </resources>

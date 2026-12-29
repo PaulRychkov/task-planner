@@ -41,18 +41,18 @@ export function Screen({ title, subtitle, actions, onBack, children, width = 'na
   const limit = width === 'wide' ? 'max-w-[1100px]' : 'max-w-[720px]'
   return (
     <div data-testid={testid} className="min-h-full">
-      <header className="sticky top-0 z-20 border-b border-hairline bg-surface pt-[env(safe-area-inset-top,0px)] md:static md:border-0 md:bg-transparent">
+      <header className={cn('bg-canvas pt-[env(safe-area-inset-top,0px)] md:static md:border-0 md:bg-transparent', !!(onBack || actions) && 'sticky top-0 z-20 border-b border-hairline')}>
         <div className={cn('flex min-h-14 w-full items-center gap-1 px-2 md:min-h-16 md:px-6 md:pt-4', limit)}>
           {onBack && <IconButton icon={ChevronLeft} label="Назад" onClick={onBack} data-testid="screen-back" />}
           <div className={cn('min-w-0 flex-1 py-2', !onBack && 'pl-2 md:pl-0')}>
-            <h1 className="line-clamp-2 break-words text-title font-semibold">{title}</h1>
+            <h1 className="line-clamp-2 break-words text-big font-bold md:text-title md:font-semibold">{title}</h1>
             {subtitle && (
               <div className="text-secondary text-muted">
                 {typeof subtitle === 'string' ? <span className="block truncate">{subtitle}</span> : subtitle}
               </div>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-1">{actions}</div>
+          <div className="flex shrink-0 items-center gap-1 empty:hidden">{actions}</div>
         </div>
       </header>
       <OfflineLine />

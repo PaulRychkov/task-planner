@@ -4,7 +4,7 @@ import { describeRecurrence } from '../../lib/recurrence'
 import { duration } from '../../lib/format'
 import { canPostponeOccurrence, isBlock, isGoal, isOpen, timeRange, titleOf, topicLabel } from '../../lib/occurrences'
 import type { Occurrence, Task } from '../../types'
-import { Button, List, Progress, Row, Sheet } from '../../ui'
+import { Barbell, Button, List, Progress, Row, Sheet } from '../../ui'
 import type { OccurrenceActions } from './occurrenceActions'
 
 const STEP_MINUTES = 25
@@ -15,6 +15,7 @@ interface OccurrenceSheetProps {
   actions: OccurrenceActions
   onClose: () => void
   onEdit: (task: Task) => void
+  onRecord?: () => void
 }
 
 function Facts({ occurrence, today }: { occurrence: Occurrence; today: string }) {
@@ -41,11 +42,11 @@ function TimeProgress({ occurrence, actions }: { occurrence: Occurrence; actions
   const left = Math.max(0, target - done)
   return (
     <div className="px-4 py-3 md:px-6" data-testid="time-progress">
-      <p className="mb-2 flex items-baseline justify-between gap-3 text-body">
-        <span>
+      <p className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-body">
+        <span className="whitespace-nowrap">
           Сделано {duration(done)} из {duration(target)}
         </span>
-        <span className="text-secondary text-muted">{left > 0 ? `осталось ${duration(left)}` : 'цель выполнена'}</span>
+        <span className="whitespace-nowrap text-secondary text-muted">{left > 0 ? `осталось ${duration(left)}` : 'цель выполнена'}</span>
       </p>
       <Progress value={done} target={target} tone={left === 0 ? 'ok' : 'plain'} label="Сделано времени" />
       {open && (
@@ -72,7 +73,7 @@ function completeLabel(occurrence: Occurrence): string {
   return isGoal(occurrence) ? 'Цель выполнена' : 'Выполнено'
 }
 
-export function OccurrenceSheet({ occurrence, today, actions, onClose, onEdit }: OccurrenceSheetProps) {
+export function OccurrenceSheet({ occurrence, today, actions, onClose, onEdit, onRecord }: OccurrenceSheetProps) {
   const task = occurrence.task
   const open = isOpen(occurrence)
   const close = (work: () => void) => () => {
@@ -96,6 +97,7 @@ export function OccurrenceSheet({ occurrence, today, actions, onClose, onEdit }:
       <Facts occurrence={occurrence} today={today} />
       <TimeProgress occurrence={occurrence} actions={actions} />
       <List flush className="mt-2">
+        {onRecord && <Row testid="sheet-record-workout" title="Записать тренировку" leading={<Barbell size={20} aria-hidden />} onPress={close(onRecord)} />}
         {canPostponeOccurrence(occurrence) && (
           <Row
             testid="sheet-postpone"

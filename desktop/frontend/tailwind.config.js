@@ -37,6 +37,7 @@ export default {
         big: [scaled(28), '1.29'],
       },
       boxShadow: {
+        card: '0 1px 3px rgba(30,41,59,.10), 0 0 1px rgba(30,41,59,.10)',
         float: '0 1px 2px rgba(30,41,59,.06), 0 8px 24px rgba(30,41,59,.12)',
       },
       minHeight: {

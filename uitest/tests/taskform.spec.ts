@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { day, noSideScroll, pressBack, seedTask, seedTopic, shot, taskCount } from './helpers'
+import { day, freezeClock, noSideScroll, pressBack, seedTask, seedTopic, shot, taskCount } from './helpers'
 
 test.beforeEach(async ({ request, page }) => {
   expect((await request.post('/__test/reset')).ok()).toBeTruthy()
@@ -13,6 +13,7 @@ async function openNew(page: Page) {
 
 test('the essential fields come first and a task is added in a few taps', async ({ page, request }) => {
   const topic = await seedTopic(request, 'Учёба')
+  await freezeClock(page, '13:20')
   await page.reload()
   await openNew(page)
   await expect(page.getByTestId('task-more')).toHaveAttribute('aria-expanded', 'false')
@@ -25,7 +26,6 @@ test('the essential fields come first and a task is added in a few taps', async 
   await page.getByTestId('task-save').click()
   const row = page.getByTestId('occurrence-row').filter({ hasText: 'Прочитать главу по алгоритмам' })
   await expect(row).toContainText('19:30')
-  await expect(row).toContainText('Учёба')
   await expect(page.getByTestId('toast')).toContainText('Задача добавлена')
 })
 
@@ -117,9 +117,9 @@ test('a goal keeps its minutes without a time and an event keeps its time withou
   expect(goal.effort_minutes).toBe(35)
   expect(goal.start_time_minutes).toBeNull()
   expect(goal.estimated_duration_minutes).toBeNull()
-  const today = page.getByTestId('day-goals').getByTestId('occurrence-row').filter({ hasText: 'Английский' })
-  await expect(today.getByTestId('goal-progress')).toContainText('0 из 35 мин')
-  await today.locator('button').first().click()
+  const today = page.getByTestId('day-list').getByTestId('occurrence-row').filter({ hasText: 'Английский' })
+  await expect(today.getByTestId('goal-progress')).toContainText('0 / 35 мин')
+  await today.locator('button:not([data-testid="occurrence-done"])').click()
   await page.getByTestId('sheet-edit').click()
   await expect(page.getByTestId('type-goal')).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByTestId('task-effort').getByRole('textbox')).toHaveValue('35')
@@ -178,7 +178,7 @@ test('a double tap on save creates one task', async ({ page, request }) => {
 test('deleting a task asks for confirmation', async ({ page, request }) => {
   await seedTask(request, { title: 'Лишняя задача' })
   await page.reload()
-  await page.getByTestId('occurrence-row').filter({ hasText: 'Лишняя задача' }).locator('button').first().click()
+  await page.getByTestId('occurrence-row').filter({ hasText: 'Лишняя задача' }).locator('button:not([data-testid="occurrence-done"])').click()
   await page.getByTestId('sheet-edit').click()
   await page.getByTestId('task-delete').click()
   await expect(page.getByTestId('delete-dialog')).toContainText('Лишняя задача')

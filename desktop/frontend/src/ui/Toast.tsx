@@ -4,7 +4,7 @@ export function ToastHost() {
   const message = useToastMessage()
   if (!message) return null
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-[60] flex justify-center px-4 md:bottom-6">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(9rem+env(safe-area-inset-bottom,0px))] z-[60] flex justify-center px-4 md:bottom-6">
       <div
         role="status"
         aria-live="polite"

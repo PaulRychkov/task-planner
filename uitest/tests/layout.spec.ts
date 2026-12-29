@@ -102,7 +102,7 @@ for (const width of PHONE_WIDTHS) {
     await shot(page, 'task-editor')
     await page.getByTestId('page-close').click()
     await page.getByTestId('dirty-discard').click()
-    await page.getByTestId('occurrence-row').filter({ hasText: 'Созвон с командой' }).locator('button').first().click()
+    await page.getByTestId('occurrence-row').filter({ hasText: 'Созвон с командой' }).locator('button:not([data-testid="occurrence-done"])').click()
     await expect(page.getByTestId('occurrence-sheet')).toBeVisible()
     expect(await smallTargets(page)).toEqual([])
     await shot(page, 'occurrence-sheet')
