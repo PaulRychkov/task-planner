@@ -44,7 +44,7 @@ export default function AppShell() {
         </main>
         {!desktop && (
           <div className="sticky bottom-0 z-30">
-            <div id={ADD_DOCK_ID} className="relative h-0" />
+            <div id={ADD_DOCK_ID} className="border-t border-hairline bg-surface px-4 py-2 empty:hidden" />
             <TabBar items={nav.tabs} active={screen} />
           </div>
         )}

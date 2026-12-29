@@ -352,7 +352,7 @@ test('on a wide screen the card of the picked task and the day ribbon stand besi
   await shot(page, 'today-wide')
 })
 
-test('adding a task is one button: in the header on desktop, a round one above the tab bar on the phone', async ({ page, request }) => {
+test('adding a task is one button: in the header on desktop, a bar above the tabs on the phone that covers no row', async ({ page, request }) => {
   for (let n = 1; n <= 14; n++) await seedTask(request, { title: `Дело номер ${n}` })
   await page.reload()
   await expect(page.getByTestId('day-list').getByTestId('occurrence-row')).toHaveCount(14)
@@ -361,8 +361,8 @@ test('adding a task is one button: in the header on desktop, a round one above t
   if (isPhone(page)) {
     const bar = (await page.getByTestId('bottom-today').boundingBox())!
     expect(add.y + add.height).toBeLessThanOrEqual(bar.y)
-    expect(add.x + add.width).toBeGreaterThan(page.viewportSize()!.width - 40)
-    expect(Math.abs(add.width - add.height)).toBeLessThan(1)
+    expect(add.width).toBeGreaterThan(page.viewportSize()!.width - 48)
+    expect(add.height).toBeGreaterThanOrEqual(44)
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
     const last = (await page.getByTestId('occurrence-row').last().boundingBox())!
     expect(last.y + last.height).toBeLessThanOrEqual((await page.getByTestId('task-add').boundingBox())!.y)

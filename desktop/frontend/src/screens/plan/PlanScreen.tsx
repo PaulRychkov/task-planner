@@ -58,7 +58,7 @@ export default function PlanScreen({ features }: { features: FeatureSwitches }) 
             </div>
           </header>
           <OfflineLine />
-          <div className="px-4 pb-24 pt-3">{tasks}</div>
+          <div className="px-4 pb-6 pt-3">{tasks}</div>
         </>
       )}
       {editor.element}

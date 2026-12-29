@@ -14,7 +14,7 @@ interface AddActionProps {
 
 export function AddAction({ label, onClick, testid }: AddActionProps) {
   const desktop = useDesktop()
-  const [dock, setDock] = useState<HTMLElement | null>(null)
+  const [dock, setDock] = useState<HTMLElement | null>(() => document.getElementById(ADD_DOCK_ID))
   useLayoutEffect(() => setDock(document.getElementById(ADD_DOCK_ID)), [desktop])
   if (desktop) {
     return (
@@ -27,13 +27,12 @@ export function AddAction({ label, onClick, testid }: AddActionProps) {
   return createPortal(
     <button
       type="button"
-      aria-label={label}
-      title={label}
       onClick={onClick}
       data-testid={testid}
-      className="absolute bottom-4 right-4 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-white shadow-float active:brightness-90"
+      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-tint px-4 text-body font-semibold text-accent active:bg-tint-press"
     >
-      <Plus size={28} aria-hidden />
+      <Plus size={22} aria-hidden />
+      {label}
     </button>,
     dock,
   )
