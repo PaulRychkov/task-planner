@@ -22,3 +22,5 @@ export const count = (n: number, one: string, few: string, many: string): string
 
 export const formatNumber = (v: number | undefined | null, digits = 0): string =>
   (v ?? 0).toLocaleString('ru-RU', { maximumFractionDigits: digits })
+
+export const keptTogether = (text: string): string => text.replace(/ (?=[·—])/g, '\u00a0')

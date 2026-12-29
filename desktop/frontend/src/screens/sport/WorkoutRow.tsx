@@ -1,7 +1,7 @@
 import { DateBadge } from '../../components/wellness/blocks'
 import type { RecordRow, Workout } from '../../wellness'
 import { DoneMark, Mark, Row } from '../../ui'
-import { PerformedExercises } from './PerformedExercises'
+import { PerformedExercises, isDescribed } from './PerformedExercises'
 import { dayName, workoutMeta } from './sportData'
 
 interface WorkoutRowProps {
@@ -21,6 +21,7 @@ export function WorkoutRow({ record, showDate, weights, onOpen }: WorkoutRowProp
     <Row
       testid="workout-card"
       className={showDate ? 'py-1' : undefined}
+      top={groups.some(isDescribed)}
       prefix={
         showDate && record.date ? (
           <Mark>

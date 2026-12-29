@@ -142,7 +142,7 @@ export default function SportScreen({ features }: { features: FeatureSwitches })
       <Await resource={summary} rows={5}>
         {(data) => {
           const rows = volumeRows(data.week)
-          const upcoming = data.planned.slice(doneToday.length === 0 ? 1 : 0).filter((p) => daysBetween(today, p.date) <= UPCOMING_DAYS)
+          const upcoming = data.planned.slice(doneToday.length === 0 ? 1 : 0).filter((p) => p.date > today && daysBetween(today, p.date) <= UPCOMING_DAYS)
           return (
             <Columns
               side={

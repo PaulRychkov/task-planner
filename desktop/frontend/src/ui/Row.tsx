@@ -15,6 +15,7 @@ interface RowProps {
   dense?: boolean
   even?: boolean
   wrap?: boolean
+  top?: boolean
   muted?: boolean
   selected?: boolean
   onPress?: () => void
@@ -46,6 +47,7 @@ export function Row({
   dense,
   even,
   wrap,
+  top,
   muted,
   selected,
   onPress,
@@ -66,7 +68,8 @@ export function Row({
     </>
   )
   const area = cn(
-    'flex min-w-0 flex-1 items-center gap-3',
+    'flex min-w-0 flex-1 gap-3',
+    top ? 'items-start' : 'items-center',
     even ? 'py-1.5' : 'py-2',
     prefix ? 'pl-1 pr-4' : 'px-4',
     even ? 'min-h-[60px] md:min-h-14' : dense ? 'min-h-12 md:min-h-9' : 'min-h-14 md:min-h-11',
@@ -84,7 +87,8 @@ export function Row({
           : undefined
       }
       className={cn(
-        'relative flex items-center after:absolute after:bottom-0 after:left-4 after:right-4 after:h-px after:bg-hairline last:after:hidden',
+        'relative flex after:absolute after:bottom-0 after:left-4 after:right-4 after:h-px after:bg-hairline last:after:hidden',
+        top ? 'items-start' : 'items-center',
         selected && 'bg-tint',
         className,
       )}
