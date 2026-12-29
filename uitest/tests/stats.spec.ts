@@ -40,16 +40,16 @@ test('the main number, the chart with values on tap and the topics are shown for
   await shot(page, 'stats-30')
 })
 
-test('a hint under the chart is a single short line until a bar is chosen', async ({ page }) => {
+test('the chart opens on today, a tap shows another day and a second tap keeps it', async ({ page }) => {
   await page.goto('/')
   await openSection(page, 'stats')
   const readout = page.getByTestId('stats-readout')
-  await expect(readout).toContainText('Нажмите на любой столбик')
-  expect(await readout.locator('span').evaluate((node) => node.getClientRects().length)).toBe(1)
-  await page.getByTestId(`bar-${day()}`).click()
-  await expect(readout).not.toContainText('Нажмите на любой столбик')
-  await page.getByTestId(`bar-${day()}`).click()
-  await expect(readout).toContainText('Нажмите на любой столбик')
+  const numberOf = (shift: number) => new RegExp(`\\s${Number(day(shift).slice(8))}\\s`)
+  await expect(readout).toContainText(numberOf(0))
+  await page.getByTestId(`bar-${day(-1)}`).click()
+  await expect(readout).toContainText(numberOf(-1))
+  await page.getByTestId(`bar-${day(-1)}`).click()
+  await expect(readout).toContainText(numberOf(-1))
 })
 
 test('today is the last bar of the chart, whatever the time zone offset is', async ({ page }) => {

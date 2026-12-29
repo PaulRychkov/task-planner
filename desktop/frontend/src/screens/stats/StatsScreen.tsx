@@ -24,7 +24,7 @@ function TopicLine({ stat, peak }: { stat: TopicStat; peak: number }) {
   return (
     <li
       data-testid="topic-stat"
-      className="relative py-3 pr-4 after:absolute after:bottom-0 after:left-4 after:right-0 after:h-px after:bg-hairline last:after:hidden"
+      className="relative py-3 pr-4 after:absolute after:bottom-0 after:left-4 after:right-4 after:h-px after:bg-hairline last:after:hidden"
       style={{ paddingLeft: 16 + stat.depth * INDENT }}
     >
       <div className="flex items-baseline justify-between gap-3">
@@ -57,7 +57,7 @@ export default function StatsScreen({ onBack }: { onBack?: () => void }) {
   const totals = useMemo(() => sumDays(days), [days])
   const byTopic = useMemo(() => topicStats(occurrences.data ?? [], tasks.data ?? [], topics.data ?? []), [occurrences.data, tasks.data, topics.data])
   const peak = Math.max(1, ...byTopic.filter((t) => t.depth === 0).map((t) => t.minutes))
-  const picked = days.find((d) => d.date === selected)
+  const picked = days.find((d) => d.date === (selected ?? today))
 
   return (
     <Screen testid="stats-screen" title="Статистика" onBack={onBack}>
@@ -78,8 +78,8 @@ export default function StatsScreen({ onBack }: { onBack?: () => void }) {
               />
             </div>
             <Section title="По дням" className="mt-6">
-              <div className="rounded-2xl border border-hairline bg-surface p-3 md:rounded-xl md:p-4">
-                <BarChart days={days} selected={selected} onSelect={setSelected} />
+              <div className="rounded-2xl bg-surface shadow-card md:border md:border-hairline md:shadow-none p-3 md:rounded-xl md:p-4">
+                <BarChart days={days} selected={picked?.date ?? null} onSelect={setSelected} />
                 <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1" aria-label="Обозначения">
                   {SERIES.map((s) => (
                     <li key={s.key} className="flex items-center gap-2 text-secondary text-ink2">
@@ -88,21 +88,17 @@ export default function StatsScreen({ onBack }: { onBack?: () => void }) {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-3 min-h-[3.5rem] rounded-xl bg-fill px-3 py-2 text-body text-ink" data-testid="stats-readout" aria-live="polite">
-                  {picked ? (
-                    <>
-                      <span className="block font-medium">{`${weekdayFull(picked.date)}, ${dateLabel(picked.date)}:`}</span>
-                      <span className="block text-ink2">{dayReadout(picked)}</span>
-                    </>
-                  ) : (
-                    <span className="text-muted">Нажмите на любой столбик</span>
-                  )}
-                </p>
+                {picked && (
+                  <p className="mt-3 rounded-xl bg-fill px-3 py-2 text-body text-ink" data-testid="stats-readout" aria-live="polite">
+                    <span className="block font-medium">{`${weekdayFull(picked.date)}, ${dateLabel(picked.date)}:`}</span>
+                    <span className="block text-ink2">{dayReadout(picked)}</span>
+                  </p>
+                )}
               </div>
             </Section>
             <Section title="По темам" className="mt-6" testid="stats-topics">
               {byTopic.length === 0 ? (
-                <div className="rounded-2xl border border-hairline bg-surface md:rounded-xl">
+                <div className="rounded-2xl bg-surface shadow-card md:border md:border-hairline md:shadow-none md:rounded-xl">
                   <Empty title="Пока нечего показать">Когда вы выполните задачи с темами, они появятся здесь.</Empty>
                 </div>
               ) : (

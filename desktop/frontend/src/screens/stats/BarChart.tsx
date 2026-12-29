@@ -5,13 +5,13 @@ import type { DayStat } from './statsData'
 interface BarChartProps {
   days: DayStat[]
   selected: string | null
-  onSelect: (date: string | null) => void
+  onSelect: (date: string) => void
 }
 
 export const SERIES = [
   { key: 'completed', label: 'Выполнено', color: '#00ADD8', edge: 'none' },
-  { key: 'skipped', label: 'Пропущено', color: '#94A3B8', edge: 'none' },
-  { key: 'missed', label: 'Не сделано', color: '#E2E8F0', edge: '#CBD5E1' },
+  { key: 'skipped', label: 'Пропущено', color: '#CBD5E1', edge: 'none' },
+  { key: 'missed', label: 'Не сделано', color: '#EF4444', edge: 'none' },
 ] as const
 
 const HEIGHT = 200
@@ -20,7 +20,6 @@ const BOTTOM = 28
 const TOP = 12
 const MIN_LABEL_GAP = 28
 const MAX_BAR = 32
-const CAP = 2
 
 const total = (d: DayStat) => d.completed + d.skipped + d.missed
 
@@ -44,7 +43,9 @@ function axisLabel(date: string, count: number): string {
 }
 
 export function dayReadout(day: DayStat): string {
-  return SERIES.map((s) => `${s.label.toLowerCase()} ${day[s.key]}`).join(', ')
+  return SERIES.filter((s) => s.key === 'completed' || day[s.key] > 0)
+    .map((s) => `${s.label.toLowerCase()} ${day[s.key]}`)
+    .join(', ')
 }
 
 export function BarChart({ days, selected, onSelect }: BarChartProps) {
@@ -60,7 +61,7 @@ export function BarChart({ days, selected, onSelect }: BarChartProps) {
   const key = (event: KeyboardEvent, date: string) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
-      onSelect(selected === date ? null : date)
+      onSelect(date)
     }
   }
   const drag = (event: PointerEvent<SVGSVGElement>) => {
@@ -77,7 +78,7 @@ export function BarChart({ days, selected, onSelect }: BarChartProps) {
       dragged.current = false
       return
     }
-    onSelect(selected === date ? null : date)
+    onSelect(date)
   }
 
   return (
@@ -137,8 +138,7 @@ export function BarChart({ days, selected, onSelect }: BarChartProps) {
                   />
                 )
               })}
-              {day.missed > 0 && <rect x={centre - bar / 2} y={y(base)} width={bar} height={CAP} rx={1} fill="#EF4444" />}
-              {(days.length - 1 - index) % labelEvery === 0 && (
+              {(index === 0 || ((days.length - 1 - index) % labelEvery === 0 && index >= labelEvery)) && (
                 <text x={centre} y={HEIGHT - 8} textAnchor="middle" fontSize="12" fontWeight={isSelected ? 600 : 400} fill={isSelected ? '#1E293B' : '#64748B'}>
                   {axisLabel(day.date, days.length)}
                 </text>
