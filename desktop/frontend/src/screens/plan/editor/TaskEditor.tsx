@@ -1,7 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { api } from '../../../api'
-import { useAction } from '../../../data/actions'
 import { useDirtyGuard } from '../../../nav/dirtyGuard'
 import { topicOptions } from '../../../lib/tree'
 import type { Task, Topic } from '../../../types'
@@ -10,37 +9,28 @@ import { DateField } from './DateField'
 import { MoreFields } from './MoreFields'
 import { RecurrenceFields } from './RecurrenceFields'
 import { TypeFields } from './TypeFields'
-import { draftToInput, validateDraft, type DraftErrors } from './taskDraft'
+import type { TaskDraft } from './taskDraft'
+import { useSaveTask } from './useSaveTask'
 import { useTaskDraft } from './useTaskDraft'
 
 interface TaskEditorProps {
   task: Task | null
   date: string
   start?: number
+  seed?: TaskDraft
   topics: Topic[]
   onClose: () => void
 }
 
-export function TaskEditor({ task, date, start, topics, onClose }: TaskEditorProps) {
-  const { draft, change, dirty, restored, reset, forget } = useTaskDraft(task, date, start)
-  const { run, busy } = useAction()
-  const [errors, setErrors] = useState<DraftErrors>({})
+export function TaskEditor({ task, date, start, seed, topics, onClose }: TaskEditorProps) {
+  const { draft, change, dirty, restored, reset, forget } = useTaskDraft(task, date, start, seed)
+  const { errors, submit, busy, run } = useSaveTask(task, draft, () => {
+    forget()
+    onClose()
+  })
   const [deleting, setDeleting] = useState(false)
   const guard = useDirtyGuard(dirty, onClose, forget)
   const options = topicOptions(topics.filter((topic) => !topic.is_archived || topic.id === draft.topicId))
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    const found = validateDraft(draft)
-    setErrors(found)
-    if (Object.keys(found).length > 0) return
-    const input = draftToInput(draft, task)
-    const saved = await run(() => (task ? api.updateTask(task.id, input) : api.createTask(input)), { fail: 'Не удалось сохранить' })
-    if (!saved) return
-    forget()
-    toast.show(task ? 'Задача сохранена' : 'Задача добавлена')
-    onClose()
-  }
 
   const remove = async () => {
     if (!task) return

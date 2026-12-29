@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { day, freezeClock, noSideScroll, pressBack, seedTask, seedTopic, shot, taskCount } from './helpers'
+import { day, freezeClock, isPhone, noSideScroll, pressBack, seedTask, seedTopic, shot, taskCount } from './helpers'
 
 test.beforeEach(async ({ request, page }) => {
   expect((await request.post('/__test/reset')).ok()).toBeTruthy()
@@ -11,22 +11,50 @@ async function openNew(page: Page) {
   await expect(page.getByTestId('task-editor')).toBeVisible()
 }
 
+async function openForm(page: Page) {
+  await openNew(page)
+  if (isPhone(page)) await page.getByTestId('task-details').click()
+  await expect(page.getByTestId('type-todo')).toBeVisible()
+}
+
 test('the essential fields come first and a task is added in a few taps', async ({ page, request }) => {
   const topic = await seedTopic(request, 'Учёба')
   await freezeClock(page, '13:20')
   await page.reload()
   await openNew(page)
-  await expect(page.getByTestId('task-more')).toHaveAttribute('aria-expanded', 'false')
+  if (isPhone(page)) await expect(page.getByTestId('task-more')).toHaveCount(0)
+  else await expect(page.getByTestId('task-more')).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByTestId('task-effort')).toHaveCount(0)
   await shot(page, 'task-form')
   await page.getByTestId('task-title').fill('Прочитать главу по алгоритмам')
   await page.getByTestId('task-topic').selectOption(topic.id)
-  await page.getByTestId('type-event').click()
+  if (!isPhone(page)) await page.getByTestId('type-event').click()
   await page.getByTestId('task-time').fill('19:30')
   await page.getByTestId('task-save').click()
   const row = page.locator('[data-testid="occurrence-row"], [data-testid="today-now"]').filter({ hasText: 'Прочитать главу по алгоритмам' })
   await expect(row).toContainText('19:30')
   await expect(page.getByTestId('toast')).toContainText('Задача добавлена')
+})
+
+test('on the phone a new task is one line with chips, the rest is behind details and keeps what was typed', async ({ page, request }) => {
+  test.skip(!isPhone(page), 'phone only')
+  await openNew(page)
+  for (const id of ['task-title', 'task-date', 'task-time', 'task-kind', 'task-topic', 'task-details', 'task-save']) await expect(page.getByTestId(id)).toHaveCount(1)
+  await expect(page.getByTestId('type-todo')).toHaveCount(0)
+  await page.getByTestId('task-title').fill('Позвонить в банк')
+  await page.getByTestId('task-time').fill('16:00')
+  await page.getByRole('button', { name: 'Убрать время' }).click()
+  await expect(page.getByTestId('task-time')).toHaveValue('')
+  await page.getByTestId('task-time').fill('17:00')
+  await noSideScroll(page)
+  await shot(page, 'task-quick')
+  await page.getByTestId('task-details').click()
+  await expect(page.getByTestId('task-title')).toHaveValue('Позвонить в банк')
+  await expect(page.getByTestId('type-event')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('task-time')).toHaveValue('17:00')
+  await page.getByTestId('task-save').click()
+  await expect(page.getByTestId('task-editor')).toHaveCount(0)
+  expect(await taskCount(request)).toBe(1)
 })
 
 test('an empty title is explained next to the field and the button stays available', async ({ page, request }) => {
@@ -76,7 +104,7 @@ test('a draft survives a reload and can be dropped', async ({ page }) => {
 })
 
 test('the fields follow the chosen type and hints say what each type is', async ({ page }) => {
-  await openNew(page)
+  await openForm(page)
   await expect(page.getByTestId('type-todo')).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByTestId('type-hint')).toContainText('Одно действие')
   await expect(page.getByTestId('task-effort')).toHaveCount(0)
@@ -106,7 +134,7 @@ test('the fields follow the chosen type and hints say what each type is', async 
 })
 
 test('a goal keeps its minutes without a time and an event keeps its time without minutes of effort', async ({ page, request }) => {
-  await openNew(page)
+  await openForm(page)
   await page.getByTestId('task-title').fill('Английский')
   await page.getByTestId('type-goal').click()
   await page.getByRole('button', { name: 'Сколько минут нужно: больше' }).click()

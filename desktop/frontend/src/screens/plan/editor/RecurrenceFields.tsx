@@ -77,21 +77,18 @@ function SchemeFields({ draft, error, change }: { draft: TaskDraft; error?: stri
   )
 }
 
-export function RecurrenceFields({ draft, errors, change }: RecurrenceFieldsProps) {
+export function RecurrenceOptions() {
+  return KIND_ORDER.map((item) => (
+    <option key={item} value={item}>
+      {KIND_LABELS[item]}
+    </option>
+  ))
+}
+
+export function RecurrenceDetails({ draft, errors, change }: RecurrenceFieldsProps) {
   const { kind } = draft
   return (
-    <div className="space-y-4">
-      <Field label="Повтор">
-        {(id) => (
-          <Select id={id} value={kind} onChange={(event) => change({ kind: event.target.value as RecurrenceKind })} data-testid="task-kind">
-            {KIND_ORDER.map((item) => (
-              <option key={item} value={item}>
-                {KIND_LABELS[item]}
-              </option>
-            ))}
-          </Select>
-        )}
-      </Field>
+    <>
       {kind === 'days_of_week' && <WeekdayToggles draft={draft} error={errors.weekdays} change={change} />}
       {(kind === 'every_n_days' || kind === 'every_n_weeks') && (
         <Field label={kind === 'every_n_days' ? 'Каждые сколько дней' : 'Каждые сколько недель'}>
@@ -113,6 +110,21 @@ export function RecurrenceFields({ draft, errors, change }: RecurrenceFieldsProp
         </Field>
       )}
       {kind === 'spaced_repetition' && <SchemeFields draft={draft} error={errors.scheme} change={change} />}
+    </>
+  )
+}
+
+export function RecurrenceFields({ draft, errors, change }: RecurrenceFieldsProps) {
+  return (
+    <div className="space-y-4">
+      <Field label="Повтор">
+        {(id) => (
+          <Select id={id} value={draft.kind} onChange={(event) => change({ kind: event.target.value as RecurrenceKind })} data-testid="task-kind">
+            <RecurrenceOptions />
+          </Select>
+        )}
+      </Field>
+      <RecurrenceDetails draft={draft} errors={errors} change={change} />
     </div>
   )
 }

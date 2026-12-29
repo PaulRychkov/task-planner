@@ -21,12 +21,12 @@ function readStored(key: string): Partial<TaskDraft> | null {
   }
 }
 
-export function useTaskDraft(task: Task | null, date: string, start?: number) {
+export function useTaskDraft(task: Task | null, date: string, start?: number, seed?: TaskDraft) {
   const key = keyFor(task, date, start)
   const [initial] = useState(() => draftFromTask(task, date, start))
   const stored = useMemo(() => readStored(key), [key])
-  const [draft, setDraft] = useState<TaskDraft>(() => (stored ? normalizeDraft(stored, initial) : initial))
-  const [restored, setRestored] = useState(stored !== null)
+  const [draft, setDraft] = useState<TaskDraft>(() => seed ?? (stored ? normalizeDraft(stored, initial) : initial))
+  const [restored, setRestored] = useState(!seed && stored !== null)
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial)
 
   useEffect(() => {
