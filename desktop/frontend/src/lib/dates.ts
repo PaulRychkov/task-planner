@@ -112,6 +112,11 @@ export function dayMonth(s: string): string {
   return `${d.getDate()} ${MONTHS_RU_GEN[d.getMonth()]}`
 }
 
+export function dayShort(s: string): string {
+  const d = fromISO(s)
+  return `${d.getDate()} ${MONTHS_RU_GEN[d.getMonth()].slice(0, 3)}`
+}
+
 export function weekSpan(from: string, to: string): string {
   const a = fromISO(from)
   const b = fromISO(to)

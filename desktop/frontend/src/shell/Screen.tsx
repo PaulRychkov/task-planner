@@ -13,6 +13,7 @@ interface ScreenProps {
   children: ReactNode
   width?: 'narrow' | 'wide'
   testid?: string
+  pinned?: boolean
 }
 
 function ConnectionLine({ alarming, text, onRetry }: { alarming: boolean; text: string; onRetry?: () => void }) {
@@ -37,15 +38,15 @@ export function OfflineLine() {
   return null
 }
 
-export function Screen({ title, subtitle, actions, onBack, children, width = 'narrow', testid }: ScreenProps) {
+export function Screen({ title, subtitle, actions, onBack, children, width = 'narrow', testid, pinned }: ScreenProps) {
   const limit = width === 'wide' ? 'max-w-[1100px]' : 'max-w-[720px]'
   return (
     <div data-testid={testid} className="min-h-full">
-      <header className={cn('bg-canvas pt-[env(safe-area-inset-top,0px)] md:static md:border-0 md:bg-transparent', !!(onBack || actions) && 'sticky top-0 z-20 border-b border-hairline')}>
+      <header className={cn('bg-canvas pt-[env(safe-area-inset-top,0px)] md:static md:border-0 md:bg-transparent', !!(onBack || actions || pinned) && 'sticky top-0 z-20 border-b border-hairline')}>
         <div className={cn('flex min-h-14 w-full items-center gap-1 px-2 md:min-h-16 md:px-6 md:pt-4', limit)}>
           {onBack && <IconButton icon={ChevronLeft} label="Назад" onClick={onBack} data-testid="screen-back" />}
           <div className={cn('min-w-0 flex-1 py-2', !onBack && 'pl-2 md:pl-0')}>
-            <h1 className="line-clamp-2 break-words text-big font-bold md:text-title md:font-semibold">{title}</h1>
+            <h1 className={cn('line-clamp-2 break-words font-bold md:text-title md:font-semibold', pinned ? 'text-title' : 'text-big')}>{title}</h1>
             {subtitle && (
               <div className="text-secondary text-muted">
                 {typeof subtitle === 'string' ? <span className="block truncate">{subtitle}</span> : subtitle}

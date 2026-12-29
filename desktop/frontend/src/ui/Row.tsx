@@ -8,12 +8,12 @@ interface RowProps {
   leading?: ReactNode
   value?: ReactNode
   trailing?: ReactNode
-  bar?: ReactNode
   prefix?: ReactNode
   current?: boolean
   expanded?: boolean
   chevron?: boolean
   dense?: boolean
+  even?: boolean
   wrap?: boolean
   muted?: boolean
   selected?: boolean
@@ -39,12 +39,12 @@ export function Row({
   leading,
   value,
   trailing,
-  bar,
   prefix,
   current,
   expanded,
   chevron,
   dense,
+  even,
   wrap,
   muted,
   selected,
@@ -67,9 +67,9 @@ export function Row({
   )
   const area = cn(
     'flex min-w-0 flex-1 items-center gap-3',
-    bar ? 'py-4 md:py-2' : 'py-2',
+    even ? 'py-1.5' : 'py-2',
     prefix ? 'pl-1 pr-4' : 'px-4',
-    dense ? 'min-h-12 md:min-h-9' : 'min-h-14 md:min-h-11',
+    even ? 'min-h-[60px] md:min-h-14' : dense ? 'min-h-12 md:min-h-9' : 'min-h-14 md:min-h-11',
   )
   return (
     <li
@@ -84,8 +84,7 @@ export function Row({
           : undefined
       }
       className={cn(
-        'relative flex items-center after:absolute after:bottom-0 after:right-0 after:h-px after:bg-hairline last:after:hidden',
-        prefix ? 'after:left-[52px]' : 'after:left-4',
+        'relative flex items-center after:absolute after:bottom-0 after:left-4 after:right-4 after:h-px after:bg-hairline last:after:hidden',
         selected && 'bg-tint',
         className,
       )}
@@ -105,7 +104,6 @@ export function Row({
         <div className={area}>{body}</div>
       )}
       {trailing}
-      {bar && <div className={cn('pointer-events-none absolute bottom-2 right-4 md:bottom-1', prefix ? 'left-14 md:left-12' : 'left-4')}>{bar}</div>}
     </li>
   )
 }

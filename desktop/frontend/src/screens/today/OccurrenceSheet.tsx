@@ -73,27 +73,33 @@ function completeLabel(occurrence: Occurrence): string {
   return isGoal(occurrence) ? 'Цель выполнена' : 'Выполнено'
 }
 
-export function OccurrenceSheet({ occurrence, today, actions, onClose, onEdit, onRecord }: OccurrenceSheetProps) {
+type CardProps = Omit<OccurrenceSheetProps, 'onClose'> & { after: () => void }
+
+function CompleteButton({ occurrence, actions, after }: CardProps) {
+  return (
+    <Button
+      variant="primary"
+      block
+      disabled={actions.busy}
+      onClick={() => {
+        actions.complete(occurrence)
+        after()
+      }}
+      data-testid="sheet-complete"
+    >
+      {completeLabel(occurrence)}
+    </Button>
+  )
+}
+
+function Details({ occurrence, today, actions, onEdit, onRecord, after }: CardProps) {
   const task = occurrence.task
-  const open = isOpen(occurrence)
   const close = (work: () => void) => () => {
     work()
-    onClose()
+    after()
   }
   return (
-    <Sheet
-      title={titleOf(occurrence)}
-      onClose={onClose}
-      size="form"
-      testid="occurrence-sheet"
-      footer={
-        open ? (
-          <Button variant="primary" block disabled={actions.busy} onClick={close(() => actions.complete(occurrence))} data-testid="sheet-complete">
-            {completeLabel(occurrence)}
-          </Button>
-        ) : undefined
-      }
-    >
+    <>
       <Facts occurrence={occurrence} today={today} />
       <TimeProgress occurrence={occurrence} actions={actions} />
       <List flush className="mt-2">
@@ -126,6 +132,36 @@ export function OccurrenceSheet({ occurrence, today, actions, onClose, onEdit, o
           <Row testid="sheet-edit" title="Изменить задачу" leading={<Pencil size={20} aria-hidden />} onPress={close(() => onEdit(task))} />
         )}
       </List>
+    </>
+  )
+}
+
+export function OccurrenceSheet({ onClose, ...card }: OccurrenceSheetProps) {
+  return (
+    <Sheet
+      title={titleOf(card.occurrence)}
+      onClose={onClose}
+      size="form"
+      testid="occurrence-sheet"
+      footer={isOpen(card.occurrence) ? <CompleteButton {...card} after={onClose} /> : undefined}
+    >
+      <Details {...card} after={onClose} />
     </Sheet>
+  )
+}
+
+const stay = () => {}
+
+export function TaskPanel(card: Omit<OccurrenceSheetProps, 'onClose'>) {
+  return (
+    <section data-testid="task-panel" aria-label={titleOf(card.occurrence)} className="overflow-hidden rounded-xl border border-hairline bg-surface">
+      <h2 className="break-words px-4 pb-1 pt-4 text-title font-semibold md:px-6">{titleOf(card.occurrence)}</h2>
+      <Details {...card} after={stay} />
+      {isOpen(card.occurrence) && (
+        <div className="border-t border-hairline px-4 py-3 md:px-6">
+          <CompleteButton {...card} after={stay} />
+        </div>
+      )}
+    </section>
   )
 }

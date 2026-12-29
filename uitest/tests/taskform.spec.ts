@@ -24,7 +24,7 @@ test('the essential fields come first and a task is added in a few taps', async 
   await page.getByTestId('type-event').click()
   await page.getByTestId('task-time').fill('19:30')
   await page.getByTestId('task-save').click()
-  const row = page.getByTestId('occurrence-row').filter({ hasText: 'Прочитать главу по алгоритмам' })
+  const row = page.locator('[data-testid="occurrence-row"], [data-testid="today-now"]').filter({ hasText: 'Прочитать главу по алгоритмам' })
   await expect(row).toContainText('19:30')
   await expect(page.getByTestId('toast')).toContainText('Задача добавлена')
 })
