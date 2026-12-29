@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { ClipboardCheck, CornerDownRight, Dumbbell, LayoutGrid, Lightbulb, Scale, Target, Utensils, type LucideIcon } from 'lucide-react'
+import { ClipboardCheck, CornerDownRight, LayoutGrid, Lightbulb, Scale, Target, Utensils, type LucideIcon } from 'lucide-react'
 import type { FeatureSwitches } from '../../features'
 import type { Feature } from '../../wellness'
-import { List, Row, Section, Sheet, Switch, SwitchRow } from '../../ui'
+import { Barbell, List, Row, Section, Sheet, Switch, SwitchRow } from '../../ui'
 
 const BOT_KEYS = ['sport.survey', 'nutrition.advice']
 
 const ICONS: Record<string, LucideIcon> = {
-  sport: Dumbbell,
+  sport: Barbell,
   nutrition: Utensils,
   body: Scale,
   goals: Target,
