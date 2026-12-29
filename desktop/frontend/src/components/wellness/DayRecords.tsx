@@ -28,7 +28,7 @@ const plannedSets = (p: PlannedWorkout) => p.groups.reduce((n, g) => n + g.sets,
 function PlannedCard({ planned, canWrite, onRecord }: { planned: PlannedWorkout; canWrite: boolean; onRecord: () => void }) {
   const name = dayName(planned.title, planned.groups)
   return (
-    <div data-testid="planned-card" className="rounded-2xl border border-hairline bg-surface p-4 md:rounded-xl">
+    <div data-testid="planned-card" className="rounded-2xl bg-surface shadow-card md:border md:border-hairline md:shadow-none p-4 md:rounded-xl">
       <p className="text-secondary text-muted">По программе · {setsText(plannedSets(planned))}</p>
       <h3 className="mt-0.5 break-words text-section font-semibold">{name.label}</h3>
       {name.text && <p className="mt-0.5 break-words text-secondary text-ink2">{name.text}</p>}

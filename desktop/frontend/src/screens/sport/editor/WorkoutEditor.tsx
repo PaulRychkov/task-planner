@@ -100,7 +100,7 @@ export default function WorkoutEditor({ date, record, planned, weights, onClose,
             Не удалось загрузить список упражнений: {known.error}
           </Notice>
         )}
-        <section className="rounded-2xl border border-hairline bg-surface md:rounded-xl">
+        <section className="rounded-2xl bg-surface shadow-card md:border md:border-hairline md:shadow-none md:rounded-xl">
           <button
             type="button"
             aria-expanded={detailsOpen}

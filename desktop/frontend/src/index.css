@@ -127,3 +127,7 @@
     @apply mb-1 block text-secondary font-medium text-ink;
   }
 }
+
+body:has(#add-dock > button) [data-screen-body] {
+  padding-bottom: 6rem;
+}

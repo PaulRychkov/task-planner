@@ -39,7 +39,7 @@ export default function TodayScreen({ features }: { features: FeatureSwitches })
   const recordFor = (occurrence: Occurrence) => (workout.row?.occurrenceId === occurrence.id ? workout.row.record : undefined)
 
   const list = (
-    <div className="pb-20 md:pb-0">
+    <div>
       <DayList
         groups={groups}
         effort={plan.effort}

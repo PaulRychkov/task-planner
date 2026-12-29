@@ -57,7 +57,9 @@ export function Screen({ title, subtitle, actions, onBack, children, width = 'na
         </div>
       </header>
       <OfflineLine />
-      <div className={cn('w-full px-4 pb-6 pt-4 md:px-6 md:pb-10', limit)}>{children}</div>
+      <div data-screen-body className={cn('w-full px-4 pb-6 pt-4 md:px-6 md:pb-10', limit)}>
+        {children}
+      </div>
     </div>
   )
 }

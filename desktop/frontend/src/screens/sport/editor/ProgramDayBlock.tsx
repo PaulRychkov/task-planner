@@ -43,7 +43,7 @@ function DayTitle({ id, value, onChange }: { id: string; value: string; onChange
 export function ProgramDayBlock({ day, index, count, byWeekday, onChange, onMove, onDuplicate, onRemove, onOpenGroup, onAddGroup }: ProgramDayBlockProps) {
   const sets = day.groups.reduce((n, g) => n + g.sets, 0)
   return (
-    <section data-testid="program-day" className="rounded-2xl border border-hairline bg-surface p-4 md:rounded-xl">
+    <section data-testid="program-day" className="rounded-2xl bg-surface shadow-card md:border md:border-hairline md:shadow-none p-4 md:rounded-xl">
       <div className="flex items-start gap-1">
         <Field label={`День ${index + 1}`} className="min-w-0 flex-1">
           {(id) => <DayTitle id={id} value={day.title} onChange={(title) => onChange({ ...day, title })} />}

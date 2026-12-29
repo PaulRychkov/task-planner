@@ -1,7 +1,6 @@
-import { Check } from 'lucide-react'
 import { DateBadge } from '../../components/wellness/blocks'
 import type { RecordRow, Workout } from '../../wellness'
-import { Row } from '../../ui'
+import { DoneMark, Mark, Row } from '../../ui'
 import { dayName, workoutMeta } from './sportData'
 
 interface WorkoutRowProps {
@@ -19,13 +18,14 @@ export function WorkoutRow({ record, showDate, onOpen }: WorkoutRowProps) {
   return (
     <Row
       testid="workout-card"
-      leading={
+      className={showDate ? 'py-1' : undefined}
+      prefix={
         showDate && record.date ? (
-          <DateBadge date={record.date} />
+          <Mark>
+            <DateBadge date={record.date} />
+          </Mark>
         ) : (
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-tint text-accent">
-            <Check size={20} aria-hidden />
-          </span>
+          <DoneMark />
         )
       }
       title={name.label || 'Тренировка'}
@@ -37,7 +37,6 @@ export function WorkoutRow({ record, showDate, onOpen }: WorkoutRowProps) {
       }
       wrap
       onPress={() => onOpen(record)}
-      chevron
     />
   )
 }

@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { ClipboardList, Dumbbell, Plus } from 'lucide-react'
+import { ClipboardList } from 'lucide-react'
 import { DateBadge } from '../../components/wellness/blocks'
 import { usePrograms, useSportSummary, useWorkouts } from '../../data/queries'
 import type { FeatureSwitches } from '../../features'
+import { daysBetween } from '../../lib/dates'
 import { useToday } from '../../lib/useToday'
 import { Columns } from '../../shell/Columns'
 import { Screen } from '../../shell/Screen'
-import { Await, Button, List, Row, Section } from '../../ui'
+import { AddAction, Await, Barbell, Button, List, Mark, Row, Section, useDesktop } from '../../ui'
 import { setsText } from '../../wellness'
 import type { PlannedWorkout, Program, RecordRow, Workout } from '../../wellness'
 import { ExercisesPage } from './ExercisesPage'
@@ -14,7 +15,6 @@ import { ProgramsPage } from './ProgramsPage'
 import { TodayBlock } from './TodayBlock'
 import { WeekVolume } from './WeekVolume'
 import { WorkoutHistory } from './WorkoutHistory'
-import { DayTitle } from './WorkoutRow'
 import ProgramEditor from './editor/ProgramEditor'
 import WorkoutEditor from './editor/WorkoutEditor'
 import { dayName, groupsLine, planFor, plannedSets, volumeRows } from './sportData'
@@ -27,7 +27,7 @@ interface Editing {
 
 type SubPage = 'program' | 'weights'
 
-const UPCOMING_SHOWN = 7
+const UPCOMING_DAYS = 7
 const UPCOMING_FIRST = 3
 const noop = (): void => undefined
 
@@ -44,9 +44,15 @@ function UpcomingDays({ days }: { days: PlannedWorkout[] }) {
             <Row
               key={p.date}
               testid="upcoming-day"
-              leading={<DateBadge date={p.date} />}
-              title={<DayTitle label={name.label} sets={setsText(plannedSets(p))} />}
+              className="py-1"
+              prefix={
+                <Mark>
+                  <DateBadge date={p.date} />
+                </Mark>
+              }
+              title={name.label}
               secondary={blurb}
+              value={<span className="text-secondary tabular-nums text-ink2">{setsText(plannedSets(p))}</span>}
               wrap
             />
           )
@@ -81,14 +87,30 @@ function SportLinks({
         {program && (
           <Row
             testid="open-program"
-            leading={<ClipboardList size={20} aria-hidden />}
+            prefix={
+              <Mark>
+                <ClipboardList size={22} className="text-accent" aria-hidden />
+              </Mark>
+            }
             title="Программа"
             secondary={programTitle}
             onPress={onProgram}
             chevron
           />
         )}
-        {weights && <Row testid="open-weights" leading={<Dumbbell size={20} aria-hidden />} title="Рабочие веса" onPress={onWeights} chevron />}
+        {weights && (
+          <Row
+            testid="open-weights"
+            prefix={
+              <Mark>
+                <Barbell size={22} className="text-accent" aria-hidden />
+              </Mark>
+            }
+            title="Рабочие веса"
+            onPress={onWeights}
+            chevron
+          />
+        )}
       </List>
     </Section>
   )
@@ -96,6 +118,7 @@ function SportLinks({
 
 export default function SportScreen({ features }: { features: FeatureSwitches }) {
   const today = useToday()
+  const desktop = useDesktop()
   const summary = useSportSummary()
   const workouts = useWorkouts()
   const programs = usePrograms()
@@ -114,16 +137,12 @@ export default function SportScreen({ features }: { features: FeatureSwitches })
       testid="sport-view"
       title="Спорт"
       width="wide"
-      actions={
-        <Button variant="primary" icon={Plus} className="hidden md:inline-flex" onClick={() => record(summary.data?.next ?? null)} data-testid="workout-add">
-          Записать тренировку
-        </Button>
-      }
+      actions={<AddAction label="Записать тренировку" onClick={() => record(summary.data?.next ?? null)} testid={desktop ? 'workout-add' : 'workout-record'} />}
     >
       <Await resource={summary} rows={5}>
         {(data) => {
           const rows = volumeRows(data.week)
-          const upcoming = data.planned.slice(doneToday.length === 0 ? 1 : 0, UPCOMING_SHOWN)
+          const upcoming = data.planned.slice(doneToday.length === 0 ? 1 : 0).filter((p) => daysBetween(today, p.date) <= UPCOMING_DAYS)
           return (
             <Columns
               side={
@@ -134,7 +153,7 @@ export default function SportScreen({ features }: { features: FeatureSwitches })
                 )
               }
             >
-              <TodayBlock today={today} next={data.next} doneToday={doneToday} onRecord={() => record(data.next)} onOpen={edit} />
+              <TodayBlock today={today} next={data.next} doneToday={doneToday} weights={weights} onOpen={edit} />
               <SportLinks
                 program={features.on('sport.program')}
                 weights={weights}

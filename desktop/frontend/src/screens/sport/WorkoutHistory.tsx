@@ -21,7 +21,7 @@ export function WorkoutHistory({ workouts, onOpen }: WorkoutHistoryProps) {
     <Section title="История" count={list.length} testid="sport-history">
       {groups.length > 0 && (
         <div className="pb-2 md:w-64">
-          <Select aria-label="Группа мышц" value={group} data-testid="history-group" onChange={(event) => setGroup(event.target.value)}>
+          <Select aria-label="Группа мышц" value={group} className="shadow-card !border-transparent md:shadow-none md:!border-muted" data-testid="history-group" onChange={(event) => setGroup(event.target.value)}>
             <option value="">Все группы</option>
             {groups.map((name) => (
               <option key={name} value={name}>
@@ -33,7 +33,7 @@ export function WorkoutHistory({ workouts, onOpen }: WorkoutHistoryProps) {
       )}
       {list.length === 0 ? (
         <Empty testid="history-empty" title="Тренировок пока нет">
-          Запишите первую кнопкой выше или расскажите боту.
+          Запишите первую тренировку или расскажите о ней боту.
         </Empty>
       ) : (
         <List>

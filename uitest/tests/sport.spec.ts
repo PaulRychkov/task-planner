@@ -48,6 +48,22 @@ async function openSport(page: Page): Promise<void> {
   await expect(page.getByTestId('sport-view')).toBeVisible()
 }
 
+test('the card of today lists the exercises with their sets and weights and folds a long plan', async ({ page, request }) => {
+  const names = ['Жим лёжа', 'Жим под углом', 'Сведения', 'Отжимания', 'Жим гантелей', 'Пуловер', 'Французский жим', 'Разгибания', 'Жим узким хватом', 'Кроссовер', 'Бабочка', 'Брусья']
+  const exercises = names.map((name, index) => ({ name, sets: 3, reps: '8', weight: index === 0 ? 65 : 0 }))
+  await save(request, 'program', { ...program, days: [{ title: 'Грудь', groups: [{ name: 'Грудь', sets: 36, exercises }] }] })
+  await openSport(page)
+  const listed = page.getByTestId('planned-card').getByTestId('planned-exercise')
+  await expect(listed).toHaveCount(8)
+  await expect(listed.first()).toContainText('Жим лёжа')
+  await expect(listed.first()).toContainText('3 × 8 · 65 кг')
+  await page.getByTestId('exercises-more').click()
+  await expect(listed).toHaveCount(12)
+  await expect(page.getByTestId('exercises-more')).toHaveCount(0)
+  await noSideScroll(page)
+  await shot(page, 'sport-exercises')
+})
+
 test('with a program the screen shows what to do today and records it in one editor', async ({ page, request }) => {
   await save(request, 'program', program)
   await openSport(page)
@@ -250,10 +266,11 @@ test('a long day name stays short on the card of the day and the lists below it 
   await expect(planned).toContainText('Бицепс бедра')
   await expect(planned).toContainText('12 подходов')
   if (isPhone(page)) {
-    const card = await planned.boundingBox()
-    const record = await planned.getByTestId('workout-record').boundingBox()
-    expect(record!.width).toBeGreaterThan(card!.width - 40)
-    expect(record!.height).toBeGreaterThanOrEqual(44)
+    await expect(planned.getByTestId('workout-record')).toHaveCount(0)
+    const record = (await page.getByTestId('workout-record').boundingBox())!
+    const bar = (await page.getByTestId('bottom-sport').boundingBox())!
+    expect(record.height).toBeGreaterThanOrEqual(44)
+    expect(record.y + record.height).toBeLessThanOrEqual(bar.y)
   }
   const upcoming = page.getByTestId('sport-upcoming').getByTestId('upcoming-day')
   await expect(upcoming).toHaveCount(3)
