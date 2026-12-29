@@ -1,4 +1,5 @@
-import { BarChart3, CalendarCheck, CalendarDays, Dumbbell, Ellipsis, Settings, Tags, Target, Utensils, type LucideIcon } from 'lucide-react'
+import { BarChart3, CalendarDays, Ellipsis, Settings, Sun, Tags, Target, Utensils, type LucideIcon } from 'lucide-react'
+import { Barbell } from '../ui/icons'
 import type { FeatureSwitches } from '../features'
 import { MORE_CHILDREN, type Screen } from '../nav/router'
 
@@ -8,9 +9,9 @@ export interface NavItem {
   icon: LucideIcon
 }
 
-const TODAY: NavItem = { screen: 'today', label: 'Сегодня', icon: CalendarCheck }
+const TODAY: NavItem = { screen: 'today', label: 'Сегодня', icon: Sun }
 const PLAN: NavItem = { screen: 'plan', label: 'План', icon: CalendarDays }
-const SPORT: NavItem = { screen: 'sport', label: 'Спорт', icon: Dumbbell }
+const SPORT: NavItem = { screen: 'sport', label: 'Спорт', icon: Barbell }
 const NUTRITION: NavItem = { screen: 'nutrition', label: 'Питание', icon: Utensils }
 const MORE: NavItem = { screen: 'more', label: 'Ещё', icon: Ellipsis }
 const STATS: NavItem = { screen: 'stats', label: 'Статистика', icon: BarChart3 }

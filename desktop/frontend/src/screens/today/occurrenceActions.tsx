@@ -36,10 +36,12 @@ export function useOccurrenceActions(): OccurrenceActions {
 
   const reopen = (occurrence: Occurrence) => void run(() => api.reopenOccurrence(occurrence.id), { fail: 'Не удалось вернуть' })
 
-  const complete = (occurrence: Occurrence) =>
-    occurrence.status === 'completed'
-      ? reopen(occurrence)
-      : void run(() => api.completeOccurrence(occurrence.id), { fail: 'Не удалось отметить' })
+  const markDone = async (occurrence: Occurrence) => {
+    const marked = await run(() => api.completeOccurrence(occurrence.id).then(() => true), { fail: 'Не удалось отметить' })
+    if (marked) toast.show(`Выполнено: ${titleOf(occurrence)}`, { label: 'Вернуть', onSelect: () => reopen(occurrence) })
+  }
+
+  const complete = (occurrence: Occurrence) => (occurrence.status === 'completed' ? reopen(occurrence) : void markDone(occurrence))
 
   const progress = (occurrence: Occurrence, minutes: number) =>
     void run(() => api.addProgress(occurrence.id, minutes), { fail: 'Не удалось записать время' })
