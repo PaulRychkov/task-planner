@@ -35,7 +35,7 @@ export function Rail({ items, active }: RailProps) {
     )
   }
   return (
-    <aside className="sticky top-0 flex h-dvh w-56 shrink-0 flex-col border-r border-hairline bg-surface px-3 py-4">
+    <aside className="sticky top-0 flex h-dvh w-56 shrink-0 flex-col overflow-y-auto overscroll-contain border-r border-hairline bg-surface px-3 py-4">
       <div className="mb-4 flex items-center gap-3 px-3">
         <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-bright text-ink" aria-hidden>
           <ListChecks size={20} />

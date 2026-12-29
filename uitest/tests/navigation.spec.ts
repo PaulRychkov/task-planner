@@ -29,6 +29,17 @@ test('the desktop has a rail with every section written out and no More', async 
   await expect(page.getByTestId('bottom-more')).toHaveCount(0)
 })
 
+test('a phone turned sideways still reaches the last section of the rail', async ({ page }) => {
+  test.skip(!isPhone(page), 'phone only')
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.goto('/')
+  await page.getByTestId('nav-settings').scrollIntoViewIfNeeded()
+  await expect(page.getByTestId('nav-settings')).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await page.getByTestId('nav-settings').click()
+  await expect(page.getByTestId('settings-screen')).toBeVisible()
+})
+
 test('back leaves a More sub page for More, then for Today, then exits', async ({ page }) => {
   test.skip(!isPhone(page), 'phone only')
   await page.goto('/')
