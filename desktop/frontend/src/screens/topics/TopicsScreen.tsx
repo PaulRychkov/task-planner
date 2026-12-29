@@ -5,7 +5,7 @@ import { buildTopicTree, flattenTopicTree } from '../../lib/tree'
 import { count } from '../../lib/format'
 import type { Topic } from '../../types'
 import { Screen } from '../../shell/Screen'
-import { Await, Button, Empty, IconButton, List, cn } from '../../ui'
+import { AddAction, Await, Button, Empty, List, cn, useDesktop } from '../../ui'
 import { TopicEditor } from './TopicEditor'
 
 const LEVEL_PX = 24
@@ -14,7 +14,7 @@ function TopicLine({ topic, depth, tasksCount, onOpen }: { topic: Topic; depth: 
   return (
     <li
       data-testid="topic-row"
-      className="relative flex items-center after:absolute after:bottom-0 after:left-4 after:right-0 after:h-px after:bg-hairline last:after:hidden"
+      className="relative flex items-center after:absolute after:bottom-0 after:left-4 after:right-4 after:h-px after:bg-hairline last:after:hidden"
     >
       <button
         type="button"
@@ -41,6 +41,7 @@ function TopicLine({ topic, depth, tasksCount, onOpen }: { topic: Topic; depth: 
 }
 
 export default function TopicsScreen({ onBack }: { onBack?: () => void }) {
+  const desktop = useDesktop()
   const topics = useTopics()
   const tasks = useTasks()
   const [editing, setEditing] = useState<{ topic: Topic | null } | null>(null)
@@ -57,19 +58,12 @@ export default function TopicsScreen({ onBack }: { onBack?: () => void }) {
       testid="topics-screen"
       title="Темы"
       onBack={onBack}
-      actions={
-        <>
-          <IconButton icon={Plus} label="Добавить тему" tone="tonal" className="md:hidden" onClick={add} data-testid="topic-add-fab" />
-          <Button variant="primary" icon={Plus} className="hidden md:inline-flex" onClick={add} data-testid="topic-add">
-            Добавить тему
-          </Button>
-        </>
-      }
+      actions={<AddAction label="Добавить тему" onClick={add} testid={desktop ? 'topic-add' : 'topic-add-fab'} />}
     >
       <Await resource={topics}>
         {(all) =>
           all.length === 0 ? (
-            <div className="rounded-2xl border border-hairline bg-surface md:rounded-xl">
+            <div className="rounded-2xl bg-surface shadow-card md:border md:border-hairline md:shadow-none md:rounded-xl">
               <Empty
                 testid="topics-empty"
                 title="Тем пока нет"
