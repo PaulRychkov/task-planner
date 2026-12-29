@@ -50,6 +50,7 @@ class MainActivity : Activity() {
             ),
         )
         setContentView(root)
+        paintSystemAreas()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
         }
@@ -59,6 +60,14 @@ class MainActivity : Activity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         web.settings.textZoom = systemTextZoom()
+        paintSystemAreas()
+    }
+
+    private fun paintSystemAreas() {
+        val sideways = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        window.setBackgroundDrawableResource(R.drawable.window_background)
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = getColor(if (sideways) R.color.canvas else R.color.surface)
     }
 
     private fun systemTextZoom(): Int = (resources.configuration.fontScale * 100).toInt().coerceIn(MIN_TEXT_ZOOM, MAX_TEXT_ZOOM)
