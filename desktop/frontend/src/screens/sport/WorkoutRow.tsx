@@ -1,15 +1,17 @@
 import { DateBadge } from '../../components/wellness/blocks'
 import type { RecordRow, Workout } from '../../wellness'
 import { DoneMark, Mark, Row } from '../../ui'
+import { PerformedExercises } from './PerformedExercises'
 import { dayName, workoutMeta } from './sportData'
 
 interface WorkoutRowProps {
   record: RecordRow<Workout>
   showDate: boolean
+  weights: boolean
   onOpen: (record: RecordRow<Workout>) => void
 }
 
-export function WorkoutRow({ record, showDate, onOpen }: WorkoutRowProps) {
+export function WorkoutRow({ record, showDate, weights, onOpen }: WorkoutRowProps) {
   const groups = record.data.groups.filter((g) => !g.skipped)
   const name = dayName(record.data.title, groups)
   const blurb = name.text || name.names
@@ -33,6 +35,7 @@ export function WorkoutRow({ record, showDate, onOpen }: WorkoutRowProps) {
         <>
           {showBlurb && <span className="block">{blurb}</span>}
           {meta && <span className="block">{meta}</span>}
+          <PerformedExercises groups={groups} weights={weights} />
         </>
       }
       wrap

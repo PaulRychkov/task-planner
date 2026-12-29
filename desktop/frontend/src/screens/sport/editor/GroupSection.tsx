@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from 'lucide-react'
-import { setsText } from '../../../wellness'
 import type { DoneExercise, ExerciseGroup, PlannedGroup } from '../../../wellness'
 import { Button, Menu, cn } from '../../../ui'
+import { isOpenEnded, listedSets, setsSummary, UNLISTED, warmupSets, workingSets } from '../sportData'
 import { AddExerciseSheet } from './AddExerciseSheet'
 import { CompactStepper } from './CompactStepper'
 import { ExerciseBlock } from './ExerciseBlock'
-import { countedSets, groupFromPlan, withExercises, type EditGroup } from './workoutDraft'
+import { groupFromPlan, withExercises, type EditGroup } from './workoutDraft'
 
 interface GroupSectionProps {
   group: EditGroup
@@ -22,26 +22,32 @@ interface GroupSectionProps {
   onRemove: () => void
 }
 
-const DEFAULT_SETS = 3
 const NEW_EXERCISE_SETS = 4
 
-function summary(group: EditGroup, counted: number): string {
+function summary(group: EditGroup): string {
   if (group.skipped) return 'пропущена'
-  const sets = Math.max(group.sets, counted)
+  const warmups = warmupSets(group.exercises)
+  const onlyWarmups = warmups > 0 && !isOpenEnded(group)
   const planned = group.planned_sets
-  return planned && planned !== sets ? `${setsText(sets)}, по плану ${planned}` : setsText(sets)
+  const parts = [
+    setsSummary([group]) || (onlyWarmups ? '' : 'число подходов не записано'),
+    warmups > 0 ? `разминочных ${warmups}` : '',
+    planned && planned !== workingSets(group) ? `по плану ${planned}` : '',
+  ]
+  return parts.filter(Boolean).join(', ')
 }
 
 export function GroupSection({ group, position, known, plan, weights, first, last, defaultOpen, onChange, onMove, onRemove }: GroupSectionProps) {
   const [open, setOpen] = useState(defaultOpen)
   const [adding, setAdding] = useState(false)
-  const counted = countedSets(group)
+  const counted = listedSets(group.exercises)
+  const unlisted = group.partial && !group.exercises.some((e) => e.partial)
   const names = new Set(group.exercises.map((e) => e.name.toLowerCase()))
   const lastOf = (name: string) => known?.exercises.find((e) => e.name === name)?.last
 
   const add = (name: string) => {
     const previous = lastOf(name)
-    const left = Math.max(1, (group.planned_sets || group.sets || DEFAULT_SETS) - counted)
+    const left = Math.max(0, (group.planned_sets || group.sets) - counted)
     const exercise: DoneExercise = {
       name,
       sets: previous?.sets || Math.min(left, NEW_EXERCISE_SETS),
@@ -56,7 +62,7 @@ export function GroupSection({ group, position, known, plan, weights, first, las
   }
   const setSkipped = (skipped: boolean) => {
     if (!skipped) setOpen(true)
-    onChange({ ...group, skipped, sets: skipped ? 0 : group.planned_sets || DEFAULT_SETS })
+    onChange({ ...group, skipped, sets: skipped ? 0 : (group.planned_sets ?? 0) })
   }
 
   const menu = (
@@ -82,6 +88,7 @@ export function GroupSection({ group, position, known, plan, weights, first, las
               <span className="min-w-0 flex-1">
                 <span className="block break-words text-body font-medium">{group.name}</span>
                 <span className="block truncate text-secondary">пропущена</span>
+                {group.note && <span className="block break-words text-caption">{group.note}</span>}
               </span>
             </span>
             <Button variant="text" className="shrink-0" onClick={() => setSkipped(false)} data-testid="group-restore">
@@ -98,7 +105,9 @@ export function GroupSection({ group, position, known, plan, weights, first, las
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-tint text-secondary font-semibold tabular-nums text-ink">{position}</span>
             <span className="min-w-0 flex-1">
               <span className="block break-words text-body font-semibold">{group.name}</span>
-              <span className="block truncate text-secondary text-muted">{summary(group, counted)}</span>
+              <span className="block break-words text-secondary text-muted">{summary(group)}</span>
+              {unlisted && <span className="block break-words text-caption text-muted">{UNLISTED}</span>}
+              {group.note && <span className="block break-words text-caption text-muted">{group.note}</span>}
             </span>
             <ChevronDown size={20} className={cn('shrink-0 text-muted transition-transform', open && 'rotate-180')} aria-hidden />
           </button>
@@ -107,9 +116,9 @@ export function GroupSection({ group, position, known, plan, weights, first, las
       </div>
       {open && !group.skipped && (
         <div className="space-y-3 border-t border-hairline px-3 py-3 md:px-4">
-          {counted === 0 && (
+          {(counted === 0 || counted < group.sets) && (
             <div className="flex items-center justify-between gap-3">
-              <span className="text-body text-ink">Подходы</span>
+              <span className="text-body text-ink">{counted === 0 ? 'Подходы' : 'Всего подходов'}</span>
               <CompactStepper value={group.sets} max={40} label={`${group.name}, подходы`} className="w-36" onChange={(sets) => onChange({ ...group, sets })} />
             </div>
           )}
@@ -128,7 +137,7 @@ export function GroupSection({ group, position, known, plan, weights, first, las
               Упражнение
             </Button>
             {plan && (
-              <Button variant="text" onClick={() => onChange({ ...groupFromPlan(plan, group.order), uid: group.uid })} data-testid="group-as-planned">
+              <Button variant="text" onClick={() => onChange({ ...groupFromPlan(plan, group.order), uid: group.uid, note: group.note })} data-testid="group-as-planned">
                 Как по плану
               </Button>
             )}

@@ -22,9 +22,8 @@ const (
 
 	enoughKnown = 0.7
 
-	scoreDaysLeast      = 3
-	scoreKnownLeast     = 0.6
-	scoreNoteFewRecords = "для оценки рациона мало записей"
+	scoreDaysLeast  = 3
+	scoreKnownLeast = 0.6
 )
 
 var mealKinds = []string{"breakfast", "lunch", "dinner", "snack"}
@@ -68,15 +67,15 @@ func KnownKcalShare(items []FoodItem) float64 {
 	return known / total
 }
 
-func scoreOf(total map[string]float64, items []FoodItem) *float64 {
+func nutrientDensity(total map[string]float64, items []FoodItem) *float64 {
 	if KnownKcalShare(items) < scoreKnownLeast {
 		return nil
 	}
-	score, ok := richness(total)
+	density, ok := richness(total)
 	if !ok {
 		return nil
 	}
-	return &score
+	return &density
 }
 
 func (f *FoodItem) normalize() error {
@@ -135,7 +134,6 @@ type Meal struct {
 	Items  []FoodItem         `json:"items"`
 	Total  map[string]float64 `json:"total"`
 	Grams  float64            `json:"grams"`
-	Score  *float64           `json:"score"`
 	Photo  string             `json:"photo,omitempty"`
 	Source string             `json:"source,omitempty"`
 	Note   string             `json:"note,omitempty"`
@@ -169,7 +167,6 @@ func (m *Meal) Normalize() error {
 		m.Title = strings.Join(names[:min(len(names), topSources)], ", ")
 	}
 	m.Total, m.Grams = sum(m.Items)
-	m.Score = scoreOf(m.Total, m.Items)
 	return nil
 }
 
@@ -194,8 +191,8 @@ type DayFood struct {
 	Date    models.Date        `json:"date"`
 	Meals   int                `json:"meals"`
 	Total   map[string]float64 `json:"total"`
-	Score   *float64           `json:"score"`
 	Partial bool               `json:"partial"`
+	DietScore
 }
 
 type Share struct {
@@ -226,8 +223,7 @@ type Overview struct {
 	Days       []DayFood      `json:"days"`
 	Nutrients  []NutrientView `json:"nutrients"`
 	Findings   []Finding      `json:"findings"`
-	Score      *float64       `json:"score"`
-	ScoreNote  string         `json:"score_note,omitempty"`
+	DietScore
 }
 
 func (s *Service) Targets(ctx context.Context) (Targets, error) {
@@ -271,9 +267,11 @@ func (s *Service) Nutrition(ctx context.Context, from, to models.Date) (Overview
 			day.Total[key] = math.Round((day.Total[key]+v)*1000) / 1000
 		}
 	}
+	today := s.today()
 	for _, day := range byDay {
-		day.Score = scoreOf(day.Total, dayItems[day.Date])
-		day.Partial = day.Date == s.today() || day.Total["kcal"] < out.Targets.Values["kcal"]*fullDayShare
+		finished := day.Date.Before(today)
+		day.Partial = !finished || day.Total["kcal"] < out.Targets.Values["kcal"]*fullDayShare
+		day.DietScore = dayScore(finished, day.Partial, dayItems[day.Date], out.Targets.Values)
 		out.Days = append(out.Days, *day)
 	}
 	sort.Slice(out.Days, func(i, j int) bool { return out.Days[i].Date.Before(out.Days[j].Date) })
@@ -282,9 +280,7 @@ func (s *Service) Nutrition(ctx context.Context, from, to models.Date) (Overview
 	if out.LoggedDays > 0 {
 		out.average(counted, meals)
 	}
-	if out.Score == nil {
-		out.ScoreNote = scoreNoteFewRecords
-	}
+	out.DietScore = periodScore(out.Days, dayItems, out.Targets.Values)
 	return out, nil
 }
 
@@ -307,13 +303,11 @@ func (o *Overview) average(counted map[models.Date]bool, meals []entry[Meal]) {
 	total := map[string]float64{}
 	energy := map[string]float64{}
 	sources := map[string]map[string]float64{}
-	var countedItems []FoodItem
 	for _, m := range meals {
 		if !counted[*m.Date] {
 			continue
 		}
 		for _, it := range m.Value.Items {
-			countedItems = append(countedItems, it)
 			for key, v := range it.Nutrients {
 				total[key] += v
 				energy[key] += it.Nutrients["kcal"]
@@ -323,9 +317,6 @@ func (o *Overview) average(counted map[models.Date]bool, meals []entry[Meal]) {
 				sources[key][it.Name] += v
 			}
 		}
-	}
-	if o.LoggedDays >= scoreDaysLeast {
-		o.Score = scoreOf(total, countedItems)
 	}
 	for _, n := range Nutrients {
 		all, known := total[n.Key]
@@ -399,16 +390,16 @@ func (v NutrientView) finding() (Finding, bool) {
 }
 
 type DishView struct {
-	Title   string             `json:"title"`
-	Times   int                `json:"times"`
-	Last    models.Date        `json:"last"`
-	Grams   float64            `json:"grams"`
-	Total   map[string]float64 `json:"total"`
-	Items   []FoodItem         `json:"items"`
-	Photo   string             `json:"photo,omitempty"`
-	Density float64            `json:"density"`
-	Score   *float64           `json:"score"`
-	Saved   string             `json:"saved,omitempty"`
+	Title           string             `json:"title"`
+	Times           int                `json:"times"`
+	Last            models.Date        `json:"last"`
+	Grams           float64            `json:"grams"`
+	Total           map[string]float64 `json:"total"`
+	Items           []FoodItem         `json:"items"`
+	Photo           string             `json:"photo,omitempty"`
+	Density         float64            `json:"density"`
+	NutrientDensity *float64           `json:"nutrient_density"`
+	Saved           string             `json:"saved,omitempty"`
 }
 
 type dishOrder struct {
@@ -423,7 +414,7 @@ var DishOrders = []dishOrder{
 	{"calories", "Самые калорийные", "калорий в порции", func(d DishView) float64 { return d.Total["kcal"] }},
 	{"density", "Плотные по калориям", "калорий в 100 г", func(d DishView) float64 { return d.Density }},
 	{"worst", "Самые слабые", "мало полезного, много соли, сахара и насыщенных жиров", weakness},
-	{"best", "Самые сильные", "больше всего полезного на калорию", score},
+	{"best", "Самые сильные", "больше всего полезного на калорию", strength},
 	{"protein", "Больше белка", "белка на 100 ккал", func(d DishView) float64 { return perKcal(d, "protein") }},
 	{"fiber", "Больше клетчатки", "клетчатки на 100 ккал", func(d DishView) float64 { return perKcal(d, "fiber") }},
 	{"salt", "Самые солёные", "соли в порции", func(d DishView) float64 { return d.Total["salt"] }},
@@ -431,18 +422,18 @@ var DishOrders = []dishOrder{
 	{"sugar", "Добавленный сахар", "добавленного сахара в порции", func(d DishView) float64 { return d.Total["added_sugar"] }},
 }
 
-func score(d DishView) float64 {
-	if d.Score == nil {
+func strength(d DishView) float64 {
+	if d.NutrientDensity == nil {
 		return math.Inf(-1)
 	}
-	return *d.Score
+	return *d.NutrientDensity
 }
 
 func weakness(d DishView) float64 {
-	if d.Score == nil {
+	if d.NutrientDensity == nil {
 		return math.Inf(-1)
 	}
-	return -*d.Score
+	return -*d.NutrientDensity
 }
 
 func perKcal(d DishView, key string) float64 {
@@ -481,7 +472,7 @@ func (s *Service) Dishes(ctx context.Context, order string, from, to *models.Dat
 			index[key] = len(out)
 			out = append(out, DishView{
 				Title: m.Value.Title, Times: 1, Last: *m.Date, Grams: m.Value.Grams, Total: m.Value.Total,
-				Items: m.Value.Items, Photo: m.Value.Photo, Score: scoreOf(m.Value.Total, m.Value.Items),
+				Items: m.Value.Items, Photo: m.Value.Photo, NutrientDensity: nutrientDensity(m.Value.Total, m.Value.Items),
 			})
 			continue
 		}
@@ -503,7 +494,7 @@ func (s *Service) Dishes(ctx context.Context, order string, from, to *models.Dat
 		if d.Value.Photo != "" {
 			out[i].Photo = d.Value.Photo
 		}
-		out[i].Score = scoreOf(d.Value.Total, d.Value.Items)
+		out[i].NutrientDensity = nutrientDensity(d.Value.Total, d.Value.Items)
 	}
 	kept := out[:0]
 	for _, d := range out {

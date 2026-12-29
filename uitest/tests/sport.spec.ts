@@ -371,3 +371,91 @@ test('in the calendar the planned workout has a button as wide as the card', asy
   await noSideScroll(page)
   await shot(page, 'calendar-planned')
 })
+
+const told = {
+  title: 'Грудь и спина',
+  type: 'strength',
+  status: 'confirmed',
+  groups: [
+    {
+      name: 'Грудь',
+      order: 1,
+      sets: 0,
+      exercises: [
+        {
+          name: 'Жим штанги лёжа',
+          sets: 5,
+          note: 'с паузой',
+          by_set: [
+            { weight: 60, reps: 10, kind: 'warmup' },
+            { weight: 80, reps: 8 },
+            { weight: 100, reps: 5, kind: 'max' },
+          ],
+        },
+        { name: 'Сведение рук в тренажёре', sets: 0 },
+      ],
+    },
+    { name: 'Спина', order: 2, sets: 0, note: 'спина устала', exercises: [] },
+  ],
+}
+
+async function workoutData(request: APIRequestContext, id: string): Promise<{ groups: { sets: number }[] }> {
+  const res = await request.get(`/api/v1/records/workout/${id}`)
+  expect(res.ok(), await res.text()).toBeTruthy()
+  return (await res.json()).data
+}
+
+test('what was told is shown set by set and survives a manual save', async ({ page, request }) => {
+  const id = await save(request, 'workout', told, day(), `${day()}T05:00:00Z`)
+  const before = await workoutData(request, id)
+  await openSport(page)
+  const card = page.getByTestId('sport-today').getByTestId('workout-card')
+  await expect(card).toContainText('Жим штанги лёжа: 60×10 разм. · 80×8 · 100×5 макс. · остальные подходы не записаны (всего 5)')
+  await expect(card).toContainText('с паузой')
+  await expect(card).toContainText('спина устала')
+  await expect(card).toContainText('не меньше 4 подходов')
+  await expect(card).not.toContainText(/(^|\D)0 подходов/)
+  await expect(page.getByTestId('week-summary')).toContainText('4+')
+  await noSideScroll(page)
+  await shot(page, 'sport-told')
+
+  await page.getByTestId('open-weights').click()
+  const weights = page.getByTestId('exercises-page')
+  await expect(weights.getByTestId('exercise-weight')).toHaveCount(1)
+  await expect(weights.getByTestId('exercise-weight')).toContainText('80 кг × 8')
+  await expect(weights.getByTestId('exercise-weight')).toContainText('лучший 100 кг')
+  await weights.getByTestId('page-close').click()
+
+  await card.getByRole('button').first().click()
+  const editor = page.getByTestId('workout-editor')
+  await expect(editor.getByTestId('group-card').first()).toContainText('не меньше 4 подходов, разминочных 1')
+  await expect(editor.getByTestId('exercise-summary')).toContainText('100×5 макс.')
+  await expect(editor.getByTestId('exercise-note')).toHaveText('с паузой')
+  await expect(editor.getByRole('button', { name: 'Одним средним весом' })).toHaveCount(0)
+  await noSideScroll(page)
+  await shot(page, 'workout-editor-told')
+  await editor.getByTestId('workout-save').click()
+  await expect(editor).toHaveCount(0)
+  expect((await workoutData(request, id)).groups).toEqual(before.groups)
+})
+
+test('a group added by hand keeps an unknown number of sets', async ({ page, request }) => {
+  await openSport(page)
+  await startWorkout(page)
+  const editor = page.getByTestId('workout-editor')
+  await editor.getByTestId('group-add').click()
+  await page.getByTestId('group-option').first().click()
+  await expect(editor.getByTestId('group-card')).toContainText('число подходов не записано')
+  await editor.getByTestId('workout-save').click()
+  const card = page.getByTestId('sport-today').getByTestId('workout-card')
+  await expect(card).toHaveCount(1)
+  await expect(card).not.toContainText('подход')
+  const res = await request.get('/api/v1/records/workout')
+  expect((await res.json())[0].data.groups[0].sets).toBe(0)
+})
+
+test('a set of an unknown kind is refused', async ({ request }) => {
+  const exercise = { name: 'Жим', by_set: [{ weight: 80, reps: 8, kind: 'drop' }] }
+  const res = await request.post('/api/v1/records/workout', { data: { data: { groups: [{ name: 'Грудь', exercises: [exercise] }] } } })
+  expect(res.status()).toBe(400)
+})

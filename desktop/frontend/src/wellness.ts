@@ -58,9 +58,12 @@ export interface Program {
   note?: string
 }
 
+export type SetKind = 'warmup' | 'work' | 'max'
+
 export interface WorkoutSet {
   weight: number
   reps: number
+  kind?: SetKind
 }
 
 export interface DoneExercise {
@@ -69,6 +72,8 @@ export interface DoneExercise {
   weight?: number
   reps?: number
   by_set?: WorkoutSet[]
+  partial?: boolean
+  note?: string
 }
 
 export interface DoneGroup {
@@ -78,6 +83,8 @@ export interface DoneGroup {
   planned_sets?: number
   sets: number
   exercises: DoneExercise[]
+  partial?: boolean
+  note?: string
 }
 
 export type WorkoutStatus = 'measured' | 'confirmed' | 'skipped'
@@ -124,7 +131,7 @@ export interface SportSummary {
   planned: PlannedWorkout[]
   next: PlannedWorkout | null
   last: LastResult[]
-  week: { group: string; sets: number; planned: number }[]
+  week: { group: string; sets: number; planned: number; partial?: boolean }[]
   workouts: number
   streak: number
 }
@@ -170,7 +177,6 @@ export interface Meal {
   items: FoodItem[]
   total: Nutrients
   grams: number
-  score: number | null
   photo?: string
   source?: string
   note?: string
@@ -201,15 +207,32 @@ export interface Targets {
   why: string
 }
 
-export interface Overview {
+export interface ScorePart {
+  key: string
+  title: string
+  points: number
+  max: number
+  fact: number | null
+  target: number
+  unit: string
+  note: string
+}
+
+export interface DietScore {
+  score: number | null
+  score_word?: string
+  score_parts: ScorePart[]
+  score_note?: string
+}
+
+export interface Overview extends DietScore {
   from: string
   to: string
   logged_days: number
   targets: Targets
-  days: { date: string; meals: number; total: Nutrients; score: number | null; partial: boolean }[]
+  days: (DietScore & { date: string; meals: number; total: Nutrients; partial: boolean })[]
   nutrients: NutrientView[]
   findings: { key: string; status: string; text: string }[]
-  score: number | null
 }
 
 export interface DishView {
@@ -221,7 +244,7 @@ export interface DishView {
   items: FoodItem[]
   photo?: string
   density: number
-  score: number | null
+  nutrient_density: number | null
   saved?: string
 }
 
@@ -295,7 +318,7 @@ export interface GoalView {
 
 export interface DaySummary {
   date: string
-  workouts: { id: string; title: string; type: string; status: WorkoutStatus; sets: number; minutes: number }[]
+  workouts: { id: string; title: string; type: string; status: WorkoutStatus; sets: number; partial?: boolean; minutes: number }[]
   planned: PlannedWorkout[]
   kcal: number
   protein: number

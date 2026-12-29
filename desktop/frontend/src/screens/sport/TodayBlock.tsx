@@ -111,7 +111,7 @@ export function TodayBlock({ today, next, doneToday, weights, onOpen }: TodayBlo
       <Section title="Сегодня" testid="sport-today">
         <List>
           {doneToday.map((w) => (
-            <WorkoutRow key={w.id} record={w} showDate={false} onOpen={onOpen} />
+            <WorkoutRow key={w.id} record={w} showDate={false} weights={weights} onOpen={onOpen} />
           ))}
         </List>
       </Section>

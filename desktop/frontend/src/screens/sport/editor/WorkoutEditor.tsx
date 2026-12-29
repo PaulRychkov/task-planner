@@ -5,13 +5,13 @@ import { useAction } from '../../../data/actions'
 import { useExerciseGroups, useLoadTypes } from '../../../data/queries'
 import { nextUid } from '../../../lib/uid'
 import { useDirtyGuard } from '../../../nav/dirtyGuard'
-import { setsText, wellness } from '../../../wellness'
+import { wellness } from '../../../wellness'
 import type { PlannedWorkout, RecordRow, Workout } from '../../../wellness'
 import { Button, Dialog, Field, Notice, Page, Select, TextArea, TextInput, cn, toast } from '../../../ui'
-import { dayWithWeekday } from '../sportData'
+import { dayWithWeekday, setsSummary } from '../sportData'
 import { AddGroupSheet } from './AddGroupSheet'
 import { GroupSection } from './GroupSection'
-import { countedSets, draftOf, moved, toWorkout, type EditGroup, type WorkoutDraft } from './workoutDraft'
+import { draftOf, moved, toWorkout, type EditGroup, type WorkoutDraft } from './workoutDraft'
 
 interface WorkoutEditorProps {
   date: string
@@ -21,10 +21,6 @@ interface WorkoutEditorProps {
   onClose: () => void
   onSaved: () => void
 }
-
-const DEFAULT_GROUP_SETS = 3
-
-const totalSets = (groups: EditGroup[]): number => groups.reduce((n, g) => n + (g.skipped ? 0 : Math.max(g.sets, countedSets(g))), 0)
 
 export default function WorkoutEditor({ date, record, planned, weights, onClose, onSaved }: WorkoutEditorProps) {
   const [initial] = useState(() => draftOf(record, planned, date))
@@ -49,9 +45,8 @@ export default function WorkoutEditor({ date, record, planned, weights, onClose,
   const planOf = (name: string) => planned?.groups.find((g) => g.name.toLowerCase() === name.toLowerCase())
   const title = draft.title.trim() || 'Тренировка'
   const shortTitle = splitLabel(title).label || title
-  const sets = totalSets(draft.groups)
   const timeRange = draft.start && draft.end ? `${draft.start}–${draft.end}` : draft.start
-  const meta = [dayWithWeekday(draft.day), timeRange, sets > 0 ? setsText(sets) : ''].filter(Boolean).join(' · ')
+  const meta = [dayWithWeekday(draft.day), timeRange, setsSummary(draft.groups)].filter(Boolean).join(' · ')
   let position = 0
 
   const save = async () => {
@@ -209,7 +204,7 @@ export default function WorkoutEditor({ date, record, planned, weights, onClose,
         <AddGroupSheet
           groups={available}
           onPick={(name) =>
-            updateGroups((groups) => [...groups, { uid: nextUid(), name, order: groups.length + 1, sets: DEFAULT_GROUP_SETS, exercises: [] }])
+            updateGroups((groups) => [...groups, { uid: nextUid(), name, order: groups.length + 1, sets: 0, exercises: [] }])
           }
           onClose={() => setAddingGroup(false)}
         />

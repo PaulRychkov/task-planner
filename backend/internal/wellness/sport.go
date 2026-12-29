@@ -3,6 +3,7 @@ package wellness
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -19,6 +20,10 @@ const (
 	WorkoutMeasured  = "measured"
 	WorkoutConfirmed = "confirmed"
 	WorkoutSkipped   = "skipped"
+
+	SetWarmup = "warmup"
+	SetWork   = "work"
+	SetMax    = "max"
 
 	maxSets        = 40
 	historyForPlan = 60
@@ -164,14 +169,17 @@ func (e *Exercise) Normalize() error {
 type WorkoutSet struct {
 	Weight float64 `json:"weight"`
 	Reps   int     `json:"reps"`
+	Kind   string  `json:"kind,omitempty"`
 }
 
 type DoneExercise struct {
-	Name   string       `json:"name"`
-	Sets   int          `json:"sets"`
-	Weight float64      `json:"weight,omitempty"`
-	Reps   int          `json:"reps,omitempty"`
-	BySet  []WorkoutSet `json:"by_set,omitempty"`
+	Name    string       `json:"name"`
+	Sets    int          `json:"sets"`
+	Weight  float64      `json:"weight,omitempty"`
+	Reps    int          `json:"reps,omitempty"`
+	BySet   []WorkoutSet `json:"by_set,omitempty"`
+	Partial bool         `json:"partial,omitempty"`
+	Note    string       `json:"note,omitempty"`
 }
 
 type DoneGroup struct {
@@ -181,6 +189,8 @@ type DoneGroup struct {
 	PlannedSets int            `json:"planned_sets,omitempty"`
 	Sets        int            `json:"sets"`
 	Exercises   []DoneExercise `json:"exercises"`
+	Partial     bool           `json:"partial,omitempty"`
+	Note        string         `json:"note,omitempty"`
 }
 
 type Workout struct {
@@ -248,24 +258,16 @@ func (g *DoneGroup) normalize() error {
 	if g.Name = strings.TrimSpace(g.Name); g.Name == "" {
 		return invalid("a group needs a name")
 	}
+	g.Note = strings.TrimSpace(g.Note)
 	if g.Exercises == nil {
 		g.Exercises = []DoneExercise{}
 	}
-	total := 0
 	for i := range g.Exercises {
-		e := &g.Exercises[i]
-		if e.Name = strings.TrimSpace(e.Name); e.Name == "" {
-			return invalid("an exercise of %s needs a name", g.Name)
+		if err := g.Exercises[i].normalize(g.Name); err != nil {
+			return err
 		}
-		if len(e.BySet) > 0 {
-			e.Sets = len(e.BySet)
-		}
-		if e.Sets < 0 || e.Sets > maxSets || e.Weight < 0 || e.Reps < 0 {
-			return invalid("wrong figures of %s", e.Name)
-		}
-		total += e.Sets
 	}
-	g.Sets = max(g.Sets, total)
+	g.Sets = max(g.Sets, g.listedSets())
 	if g.Sets < 0 || g.Sets > maxSets {
 		return invalid("sets of %s must be from 0 to %d", g.Name, maxSets)
 	}
@@ -275,11 +277,104 @@ func (g *DoneGroup) normalize() error {
 	return nil
 }
 
-func (e DoneExercise) top() WorkoutSet {
-	best := WorkoutSet{Weight: e.Weight, Reps: e.Reps}
+func (e *DoneExercise) normalize(group string) error {
+	if e.Name = strings.TrimSpace(e.Name); e.Name == "" {
+		return invalid("an exercise of %s needs a name", group)
+	}
+	e.Note = strings.TrimSpace(e.Note)
 	for _, s := range e.BySet {
-		if s.Weight > best.Weight || (s.Weight == best.Weight && s.Reps > best.Reps) {
-			best = s
+		switch s.Kind {
+		case "", SetWarmup, SetWork, SetMax:
+		default:
+			return invalid("unknown set kind %q of %s", s.Kind, e.Name)
+		}
+	}
+	if e.Sets < 0 || e.Weight < 0 || e.Reps < 0 {
+		return invalid("wrong figures of %s", e.Name)
+	}
+	switch listed := len(e.BySet); {
+	case listed > e.Sets:
+		e.Sets = listed
+	case listed > 0 && listed < e.Sets:
+		e.Partial = true
+	}
+	if e.Sets > maxSets {
+		return invalid("wrong figures of %s", e.Name)
+	}
+	return nil
+}
+
+func (e DoneExercise) openEnded() bool {
+	return e.Sets == 0 || (e.Partial && e.Sets <= len(e.BySet))
+}
+
+func (e DoneExercise) warmups() int {
+	n := 0
+	for _, s := range e.BySet {
+		if s.Kind == SetWarmup {
+			n++
+		}
+	}
+	return n
+}
+
+func (g DoneGroup) listedSets() int {
+	n := 0
+	for _, e := range g.Exercises {
+		n += max(e.Sets, len(e.BySet))
+	}
+	return n
+}
+
+func (g DoneGroup) openEnded() bool {
+	if g.Skipped {
+		return false
+	}
+	unfinished := g.Partial || slices.ContainsFunc(g.Exercises, DoneExercise.openEnded)
+	return g.Sets == 0 || (unfinished && g.Sets <= g.listedSets())
+}
+
+func (g DoneGroup) workingSets() int {
+	if g.Skipped {
+		return 0
+	}
+	n := g.Sets
+	for _, e := range g.Exercises {
+		n -= e.warmups()
+	}
+	return max(0, n)
+}
+
+func (s WorkoutSet) working() bool { return s.Kind == "" || s.Kind == SetWork }
+
+func (s WorkoutSet) heavier(other WorkoutSet) bool {
+	return s.Weight > other.Weight || (s.Weight == other.Weight && s.Reps > other.Reps)
+}
+
+func (e DoneExercise) overall() WorkoutSet {
+	for _, s := range e.BySet {
+		if !s.working() && s.Weight == e.Weight && (e.Reps == 0 || s.Reps == e.Reps) {
+			return WorkoutSet{}
+		}
+	}
+	return WorkoutSet{Weight: e.Weight, Reps: e.Reps}
+}
+
+func (e DoneExercise) top() WorkoutSet {
+	best := e.overall()
+	for _, s := range e.BySet {
+		if s.working() && s.heavier(best) {
+			best = WorkoutSet{Weight: s.Weight, Reps: s.Reps}
+		}
+	}
+	return best
+}
+
+func (e DoneExercise) record() float64 {
+	best := e.overall().Weight
+	for _, s := range e.BySet {
+		if s.Kind != SetWarmup {
+			best = max(best, s.Weight)
 		}
 	}
 	return best
@@ -308,6 +403,7 @@ type GroupVolume struct {
 	Group   string `json:"group"`
 	Sets    int    `json:"sets"`
 	Planned int    `json:"planned"`
+	Partial bool   `json:"partial,omitempty"`
 }
 
 type SportSummary struct {
@@ -441,7 +537,7 @@ func (p Program) weekVolume() map[string]int {
 }
 
 func weekVolume(history []entry[Workout], today models.Date, planned map[string]int) ([]GroupVolume, int) {
-	sets, workouts := map[string]int{}, 0
+	sets, partial, workouts := map[string]int{}, map[string]bool{}, 0
 	from := today.AddDays(1 - weekDays)
 	for _, w := range history {
 		if w.Date == nil || w.Date.Before(from) || w.Date.After(today) || w.Value.Status == WorkoutSkipped {
@@ -450,7 +546,8 @@ func weekVolume(history []entry[Workout], today models.Date, planned map[string]
 		workouts++
 		for _, g := range w.Value.Groups {
 			if !g.Skipped {
-				sets[g.Name] += g.Sets
+				sets[g.Name] += g.workingSets()
+				partial[g.Name] = partial[g.Name] || g.openEnded()
 			}
 		}
 	}
@@ -463,7 +560,7 @@ func weekVolume(history []entry[Workout], today models.Date, planned map[string]
 	}
 	out := make([]GroupVolume, 0, len(names))
 	for name := range names {
-		out = append(out, GroupVolume{Group: name, Sets: sets[name], Planned: planned[name]})
+		out = append(out, GroupVolume{Group: name, Sets: sets[name], Planned: planned[name], Partial: partial[name]})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Planned != out[j].Planned {
@@ -482,19 +579,38 @@ func lastResults(history []entry[Workout]) []LastResult {
 			continue
 		}
 		for _, g := range w.Value.Groups {
+			if g.Skipped {
+				continue
+			}
 			for _, e := range g.Exercises {
 				top := e.top()
+				found := LastResult{Name: e.Name, Group: g.Name, Date: *w.Date, Sets: max(0, e.Sets-e.warmups()), Weight: top.Weight, Reps: top.Reps, Best: e.record()}
 				key := strings.ToLower(e.Name)
-				if i, seen := index[key]; seen {
-					out[i].Best = max(out[i].Best, top.Weight)
+				i, seen := index[key]
+				if !seen {
+					index[key] = len(out)
+					out = append(out, found)
 					continue
 				}
-				index[key] = len(out)
-				out = append(out, LastResult{Name: e.Name, Group: g.Name, Date: *w.Date, Sets: e.Sets, Weight: top.Weight, Reps: top.Reps, Best: top.Weight})
+				kept := &out[i]
+				kept.Best = max(kept.Best, found.Best)
+				if found.detail() > kept.detail() {
+					kept.Date, kept.Sets, kept.Weight, kept.Reps = found.Date, found.Sets, found.Weight, found.Reps
+				}
 			}
 		}
 	}
 	return out
+}
+
+func (r LastResult) detail() int {
+	switch {
+	case r.Weight > 0 || r.Reps > 0:
+		return 2
+	case r.Sets > 0:
+		return 1
+	}
+	return 0
 }
 
 func streak(history []entry[Workout], today models.Date) int {

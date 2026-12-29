@@ -1,41 +1,28 @@
 import { useState } from 'react'
 import { useOverview } from '../../data/queries'
 import { addDays } from '../../lib/dates'
-import { num, plural } from '../../wellness'
+import { plural } from '../../wellness'
 import type { Overview } from '../../wellness'
 import { Panel, StatTiles } from '../../components/wellness/blocks'
 import { Await, Empty, Page, Section, Segmented } from '../../ui'
 import { CaloriesChart } from './CaloriesChart'
+import { DietScoreBlock } from './DietScoreBlock'
 import { Findings } from './Findings'
 import { MacroBars } from './MacroBars'
 import { NutrientGroups } from './NutrientGroups'
 import { HEADLINE, modeLine } from './nutritionText'
 
 const PERIODS = [7, 14, 30, 90]
-const SCORE_DAYS_LEAST = 3
-const SCORE_KNOWN_LEAST = 60
 
 const days = (n: number) => `${n} ${plural(n, 'день', 'дня', 'дней')}`
 
-function scoreNote(overview: Overview, period: number): string | null {
-  if (overview.score !== null) return null
-  if (overview.logged_days < SCORE_DAYS_LEAST) return `Для оценки рациона мало записей: ${days(overview.logged_days)} из ${period}.`
-  return `Для оценки рациона мало данных о составе еды: он известен меньше чем для ${SCORE_KNOWN_LEAST} % калорий.`
-}
-
 function Conclusion({ overview, period }: { overview: Overview; period: number }) {
-  const note = scoreNote(overview, period)
   const tiles = [{ label: 'Записано', value: `${days(overview.logged_days)} из ${period}`, testid: 'diet-days' }]
-  if (overview.score !== null) tiles.push({ label: 'Польза рациона', value: num(overview.score), testid: 'diet-score' })
   return (
     <Section title={`Итог за ${days(period)}`} testid="diet-conclusion">
       <Panel>
         <StatTiles items={tiles} />
-        {note && (
-          <p data-testid="score-note" className="mt-3 text-body text-ink2">
-            {note}
-          </p>
-        )}
+        <DietScoreBlock result={overview} />
         <p className="mt-3 text-secondary text-muted">Не считаются сегодняшний день и дни, где записано меньше половины нормы калорий, если есть полные.</p>
         <div className="mt-3 border-t border-hairline pt-3">
           {overview.findings.length > 0 ? <Findings findings={overview.findings} /> : <p className="text-body text-muted">Заметных отклонений от нормы нет.</p>}

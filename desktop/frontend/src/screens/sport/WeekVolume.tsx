@@ -2,14 +2,17 @@ import { useState } from 'react'
 import { Panel, StatTiles, Meter } from '../../components/wellness/blocks'
 import type { SportSummary } from '../../wellness'
 import { Button, Section } from '../../ui'
-import { volumeRows, volumeValue } from './sportData'
+import { openCount, volumeRows, volumeValue } from './sportData'
 
 const SHOWN = 6
 
 export function WeekVolume({ summary }: { summary: SportSummary }) {
   const [all, setAll] = useState(false)
   const rows = volumeRows(summary.week)
-  const sets = summary.week.reduce((n, g) => n + g.sets, 0)
+  const sets = openCount(
+    summary.week.reduce((n, g) => n + g.sets, 0),
+    summary.week.some((g) => g.partial),
+  )
   const visible = all ? rows : rows.slice(0, SHOWN)
   return (
     <Section title="Подходы за неделю" testid="sport-volume">

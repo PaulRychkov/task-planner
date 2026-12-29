@@ -85,7 +85,7 @@ export default function DayRecords({ date, today, day, features }: DayRecordsPro
               {workouts.data.length > 0 && (
                 <List>
                   {workouts.data.map((w) => (
-                    <WorkoutRow key={w.id} record={w} showDate={false} onOpen={(record) => setEditing({ kind: 'workout', record })} />
+                    <WorkoutRow key={w.id} record={w} showDate={false} weights={features.on('sport.weights')} onOpen={(record) => setEditing({ kind: 'workout', record })} />
                   ))}
                 </List>
               )}
