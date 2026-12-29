@@ -80,7 +80,7 @@ export default function MealEditor({ date, record, preset, seed, onClose, onSave
 
   return (
     <Page
-      title={record ? 'Приём пищи' : 'Добавить еду'}
+      title={record ? 'Приём пищи' : 'Записать еду'}
       onClose={guard.requestClose}
       testid="meal-editor"
       footer={

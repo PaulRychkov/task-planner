@@ -134,7 +134,7 @@ export function QuickAdd({ date, start, topics, onClose, onDetails }: QuickAddPr
             </select>
           </PickerChip>
         </div>
-        {draft.type === 'goal' && <p className="px-1 text-secondary text-muted">Цель по времени: {duration(draft.effort)}</p>}
+        {draft.type === 'goal' && <p className="px-1 text-secondary text-muted">Цель на день: {duration(draft.effort)}</p>}
         <div className="shrink-0 space-y-3 empty:hidden">
           <RecurrenceDetails draft={draft} errors={errors} change={change} />
         </div>

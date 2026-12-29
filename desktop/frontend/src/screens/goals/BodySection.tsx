@@ -1,16 +1,15 @@
 import { useState } from 'react'
-import { Plus, UserRound } from 'lucide-react'
+import { UserRound } from 'lucide-react'
 import { Panel } from '../../components/wellness/blocks'
 import { useBody } from '../../data/queries'
-import { Await, Button, Empty, List, Row, Section, Sheet } from '../../ui'
+import { Await, Empty, List, Row, Section, Sheet } from '../../ui'
 import type { BodySummary } from '../../wellness'
 import { BodyTiles } from './BodyTiles'
 import { ProfileEditor } from './ProfileEditor'
-import MeasureSheet from './MeasureSheet'
 import { WeightCard } from './WeightCard'
 import { expenseText, hasBodyData } from './bodyData'
 
-type Open = 'measure' | 'profile' | 'expense' | null
+type Open = 'profile' | 'expense' | null
 
 function ExpenseSheet({ body, onClose }: { body: BodySummary; onClose: () => void }) {
   return (
@@ -34,21 +33,12 @@ export default function BodySection() {
           <div className="space-y-3">
             {hasBodyData(data) ? (
               <>
-                <WeightCard body={data} onMeasure={() => setOpen('measure')} />
+                <WeightCard body={data} />
                 <BodyTiles body={data} onExpense={() => setOpen('expense')} />
               </>
             ) : (
               <Panel>
-                <Empty
-                  testid="body-empty"
-                  action={
-                    <Button variant="primary" icon={Plus} onClick={() => setOpen('measure')} data-testid="measure-add">
-                      Записать замер
-                    </Button>
-                  }
-                >
-                  Замеры придут из Mi Fitness через телефон. Можно записать свой.
-                </Empty>
+                <Empty testid="body-empty">Замеры придут из Mi Fitness через телефон. Можно записать свой.</Empty>
               </Panel>
             )}
             <List>
@@ -66,7 +56,6 @@ export default function BodySection() {
           </div>
         )}
       </Await>
-      {open === 'measure' && <MeasureSheet onClose={() => setOpen(null)} />}
     </Section>
   )
 }

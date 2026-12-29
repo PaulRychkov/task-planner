@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
+import { TopicDot } from '../../components/Meta'
 import { StatTiles } from '../../components/wellness/blocks'
+import { useTopicTone } from '../../data/topicTones'
 import { useOccurrences, useTasks, useTopics } from '../../data/queries'
 import { dateLabel, weekdayFull } from '../../lib/dates'
 import { count, duration } from '../../lib/format'
@@ -21,6 +23,7 @@ const INDENT = 20
 
 function TopicLine({ stat, peak }: { stat: TopicStat; peak: number }) {
   const timed = stat.minutes > 0
+  const toneOf = useTopicTone()
   return (
     <li
       data-testid="topic-stat"
@@ -28,7 +31,10 @@ function TopicLine({ stat, peak }: { stat: TopicStat; peak: number }) {
       style={{ paddingLeft: 16 + stat.depth * INDENT }}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <span className={cn('min-w-0 break-words text-body', stat.depth === 0 ? 'font-medium text-ink' : 'text-ink2')}>{stat.name}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <TopicDot topicId={stat.id} />
+          <span className={cn('min-w-0 break-words text-body', stat.depth === 0 ? 'font-medium text-ink' : 'text-ink2')}>{stat.name}</span>
+        </span>
         <span className="shrink-0 text-body font-semibold tabular-nums text-ink">
           {timed ? duration(stat.minutes) : count(stat.count, 'задача', 'задачи', 'задач')}
         </span>
@@ -36,7 +42,7 @@ function TopicLine({ stat, peak }: { stat: TopicStat; peak: number }) {
       {timed && (
         <>
           <div className="mt-2">
-            <Progress value={stat.minutes} target={peak} thin label={stat.name} />
+            <Progress value={stat.minutes} target={peak} thin label={stat.name} color={toneOf(stat.id).solid} />
           </div>
           <p className="mt-1 text-caption text-muted">{count(stat.count, 'задача', 'задачи', 'задач')}</p>
         </>

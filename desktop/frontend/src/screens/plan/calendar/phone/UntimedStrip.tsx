@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, Utensils } from 'lucide-react'
+import { Check, Target, Utensils } from 'lucide-react'
+import { TopicDot } from '../../../../components/Meta'
+import { count as counted } from '../../../../lib/format'
 import { isOpen, titleOf } from '../../../../lib/occurrences'
 import type { Occurrence } from '../../../../types'
 import { Barbell, cn } from '../../../../ui'
@@ -16,12 +18,15 @@ interface UntimedStripProps extends StripActions {
   date: string
   facts: DayFacts
   live: boolean
+  rows?: number
 }
 
-const LEVELS = [0, 1, 2, 3] as const
-const SHRINK: Level = 3
+const LEVELS = [0, 1, 2, 3, 4] as const
 
 type Level = (typeof LEVELS)[number]
+
+const SHRINK: Level = 3
+const TINY: Level = 4
 
 interface Chip {
   key: string
@@ -29,26 +34,25 @@ interface Chip {
   node: (live: boolean, level: Level) => ReactNode
 }
 
-const ROWS = 2
 const GAP_PX = 6
-const FLEX_BASIS_PX = 132
+const TASK_BASIS_PX = 124
+const WORKOUT_BASIS_PX = 92
 
 const HIT = 'flex h-11 min-w-11 items-center'
-const PILL = 'flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-lg px-2 text-[calc(13px*var(--fs,1))] leading-tight'
+const PILL = 'flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-xl px-2 text-[calc(13px*var(--fs,1))] leading-tight'
 
 const WORKOUT: Record<WorkoutFacts['state'], string> = {
   done: 'bg-[#E7F6F1] text-ink',
   skipped: 'bg-fill text-muted line-through',
   planned: 'border border-bright bg-surface text-ink',
-  none: 'border border-dashed border-slate-300 bg-surface text-muted',
 }
 
 function TaskChip({ occurrence, live, onOpen, onComplete }: { occurrence: Occurrence; live: boolean; onOpen: () => void; onComplete: () => void }) {
   const completed = occurrence.status === 'completed'
   const open = isOpen(occurrence)
   return (
-    <span className="flex h-11 max-w-[190px] items-center">
-      <span className="flex h-8 min-w-0 items-center rounded-lg border border-hairline bg-surface">
+    <span className="flex h-11 min-w-0 max-w-[220px] items-center">
+      <span className="flex h-8 min-w-0 items-center rounded-xl border border-hairline bg-surface">
         <button
           type="button"
           data-testid={live ? 'occurrence-done' : undefined}
@@ -62,7 +66,8 @@ function TaskChip({ occurrence, live, onOpen, onComplete }: { occurrence: Occurr
             {completed && <Check size={14} strokeWidth={3} aria-hidden />}
           </span>
         </button>
-        <button type="button" onClick={onOpen} data-testid={live ? 'strip-task' : undefined} className="-ml-1.5 flex h-11 min-w-11 items-center pr-2 text-left">
+        <button type="button" onClick={onOpen} data-testid={live ? 'strip-task' : undefined} className="-ml-1.5 flex h-11 min-w-11 items-center gap-1.5 pr-2 text-left">
+          <TopicDot topicId={occurrence.task?.topic_id} />
           <span className={cn('truncate text-[calc(13px*var(--fs,1))]', !open && 'text-muted line-through')}>{titleOf(occurrence)}</span>
         </button>
       </span>
@@ -70,7 +75,7 @@ function TaskChip({ occurrence, live, onOpen, onComplete }: { occurrence: Occurr
   )
 }
 
-function chipsOf({ date, facts, onOpen, onComplete, onRecords, onDay }: Omit<UntimedStripProps, 'live'>): Chip[] {
+function chipsOf({ date, facts, onOpen, onComplete, onRecords, onDay }: Omit<UntimedStripProps, 'live' | 'rows'>): Chip[] {
   const chips: Chip[] = facts.tasks.map((o) => ({
     key: o.id,
     pinned: false,
@@ -90,7 +95,8 @@ function chipsOf({ date, facts, onOpen, onComplete, onRecords, onDay }: Omit<Unt
           className={HIT}
         >
           <span className={cn(PILL, 'bg-tint text-ink')}>
-            <span className="truncate">{level >= 2 ? goals.brief : goals.text}</span>
+            <Target size={14} className="shrink-0 text-accent" aria-hidden />
+            <span className="truncate">{level >= TINY ? goals.tiny : level >= SHRINK ? goals.short : level >= 2 ? goals.brief : goals.text}</span>
           </span>
         </button>
       ),
@@ -103,9 +109,9 @@ function chipsOf({ date, facts, onOpen, onComplete, onRecords, onDay }: Omit<Unt
       pinned: true,
       node: (live, level) => (
         <button type="button" data-testid={live ? 'food-chip' : undefined} aria-label={food.text} onClick={() => onRecords(date, 'nutrition')} className={HIT}>
-          <span className={cn(PILL, food.eaten ? 'bg-fill text-ink' : 'border border-dashed border-slate-300 bg-surface text-muted')}>
+          <span className={cn(PILL, 'bg-fill text-ink')}>
             <Utensils size={14} className="shrink-0 text-ink2" aria-hidden />
-            <span className="truncate">{level >= 1 && food.eaten ? food.short : food.text}</span>
+            <span className="truncate">{level >= TINY ? food.tiny : level >= 1 ? food.short : food.text}</span>
           </span>
         </button>
       ),
@@ -116,15 +122,22 @@ function chipsOf({ date, facts, onOpen, onComplete, onRecords, onDay }: Omit<Unt
     chips.push({
       key: 'workout',
       pinned: true,
-      node: (live) => (
-        <button type="button" data-testid={live ? 'workout-chip' : undefined} data-state={workout.state} onClick={() => onRecords(date, 'sport')} className={cn(HIT, 'w-full')}>
+      node: (live, level) => (
+        <button
+          type="button"
+          data-testid={live ? 'workout-chip' : undefined}
+          data-state={workout.state}
+          aria-label={`Тренировка: ${workout.text}`}
+          onClick={() => onRecords(date, 'sport')}
+          className={cn(HIT, 'w-full')}
+        >
           <span className={cn(PILL, WORKOUT[workout.state])}>
             {workout.state === 'done' ? (
               <Check size={14} strokeWidth={3} className="shrink-0 text-success" aria-hidden />
             ) : (
               <Barbell size={14} className="shrink-0 text-ink2" aria-hidden />
             )}
-            <span className="truncate">{workout.text}</span>
+            {level < TINY && <span className="truncate">{level >= SHRINK ? workout.short : workout.text}</span>}
           </span>
         </button>
       ),
@@ -149,34 +162,34 @@ function rowsNeeded(widths: number[], room: number): number {
 }
 
 export function UntimedStrip(props: UntimedStripProps) {
+  const { rows: allowed = 1 } = props
   const chips = chipsOf(props)
   const tasks = chips.filter((c) => !c.pinned)
   const pinned = chips.filter((c) => c.pinned)
   const ruler = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState<{ count: number; level: Level }>({ count: tasks.length, level: 0 })
-  const signature = chips.map((c) => c.key).join() + props.facts.tasks.map(titleOf).join() + [props.facts.goals?.text, props.facts.food?.text, props.facts.workout?.text].join()
+  const signature = `${allowed}|${chips.map((c) => c.key).join()}|${props.facts.tasks.map(titleOf).join()}|${[props.facts.goals?.text, props.facts.food?.text, props.facts.workout?.text].join()}`
 
   useLayoutEffect(() => {
     const node = ruler.current
     if (!node) return
     const width = (key: string) => node.querySelector<HTMLElement>(`[data-chip="${key}"]`)?.offsetWidth ?? 0
+    const pinnedWidth = (key: string, level: Level) => (key === 'workout' && level === SHRINK ? Math.min(width(`${key}@${level}`), WORKOUT_BASIS_PX) : width(`${key}@${level}`))
+    const taskWidth = (key: string, index: number) => (index === 0 ? Math.min(width(key), TASK_BASIS_PX) : width(key))
     const rows = (count: number, level: Level) =>
       rowsNeeded(
-        [
-          ...tasks.slice(0, count).map((c) => width(c.key)),
-          ...(count < tasks.length ? [width('more')] : []),
-          ...pinned.map((c) => (c.key === 'workout' && level === SHRINK ? Math.min(width(`${c.key}@${level}`), FLEX_BASIS_PX) : width(`${c.key}@${level}`))),
-        ],
+        [...tasks.slice(0, count).map((c, i) => taskWidth(c.key, i)), ...(count < tasks.length ? [width('more')] : []), ...pinned.map((c) => pinnedWidth(c.key, level))],
         node.clientWidth,
       )
     const measure = () => {
       let best: { count: number; level: Level } = { count: -1, level: SHRINK }
       for (const level of LEVELS) {
+        if (level === TINY && best.count >= 0) break
         let count = tasks.length
-        while (count > 0 && rows(count, level) > ROWS) count -= 1
-        if (rows(count, level) <= ROWS && count > best.count) best = { count, level }
+        while (count > 0 && rows(count, level) > allowed) count -= 1
+        if (rows(count, level) <= allowed && count > best.count) best = { count, level }
       }
-      setFit({ count: Math.max(0, best.count), level: best.level })
+      setFit({ count: Math.max(0, best.count), level: best.count < 0 ? TINY : best.level })
     }
     const observer = new ResizeObserver(measure)
     for (const element of [node, ...node.children]) observer.observe(element)
@@ -184,14 +197,15 @@ export function UntimedStrip(props: UntimedStripProps) {
     return () => observer.disconnect()
   }, [signature])
 
-  const hidden = tasks.length - Math.min(fit.count, tasks.length)
-  const more = (count: number, live: boolean) => (
+  const shown = Math.min(fit.count, tasks.length)
+  const hidden = tasks.length - shown
+  const more = (count: number, all: boolean, live: boolean) => (
     <button type="button" data-testid={live ? 'strip-more' : undefined} onClick={() => props.onDay(props.date)} className={HIT}>
-      <span className={cn(PILL, 'bg-fill font-semibold text-ink2')}>ещё {count}</span>
+      <span className={cn(PILL, 'whitespace-nowrap bg-fill font-semibold text-ink2')}>{all ? counted(count, 'дело', 'дела', 'дел') : `ещё ${count}`}</span>
     </button>
   )
 
-  if (chips.length === 0) return props.facts.pending ? <div aria-hidden className="h-12" /> : null
+  if (chips.length === 0) return null
   return (
     <div className="relative px-2">
       <div ref={ruler} aria-hidden {...{ inert: '' }} className="pointer-events-none invisible absolute inset-x-2 top-0 h-0 overflow-hidden">
@@ -208,18 +222,18 @@ export function UntimedStrip(props: UntimedStripProps) {
           )),
         )}
         <div data-chip="more" className="w-max">
-          {more(99, false)}
+          {more(99, shown === 0, false)}
         </div>
       </div>
       <div data-testid={props.live ? 'untimed-strip' : undefined} className="flex min-h-12 flex-wrap content-center items-center gap-x-1.5 py-0.5">
-        {tasks.slice(0, fit.count).map((c) => (
-          <div key={c.key} className="min-w-0 max-w-full">
+        {tasks.slice(0, shown).map((c, index) => (
+          <div key={c.key} className={cn('min-w-0 max-w-full', index === 0 && 'max-w-max flex-[1_1_124px]')}>
             {c.node(props.live, 0)}
           </div>
         ))}
-        {hidden > 0 && more(hidden, props.live)}
+        {hidden > 0 && more(hidden, shown === 0, props.live)}
         {pinned.map((c) => (
-          <div key={c.key} className={cn('min-w-0 max-w-full', c.key === 'workout' && fit.level === SHRINK && 'max-w-max flex-[1_1_132px]')}>
+          <div key={c.key} className={cn('min-w-0 max-w-full', c.key === 'workout' && fit.level === SHRINK && 'max-w-max flex-[1_1_92px]')}>
             {c.node(props.live, fit.level)}
           </div>
         ))}

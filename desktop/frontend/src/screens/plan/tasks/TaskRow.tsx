@@ -1,4 +1,5 @@
 import { Repeat } from 'lucide-react'
+import { Meta, MetaPart, TopicDot, TopicName } from '../../../components/Meta'
 import { dayShort, daysBetween, minutesToTime } from '../../../lib/dates'
 import { describeRecurrence } from '../../../lib/recurrence'
 import { isGoal, isOpen, isRoutineTask, taskIsGoal, taskIsTimed, topicLabel } from '../../../lib/occurrences'
@@ -45,9 +46,23 @@ function valueText(item: TaskItem, group: TaskGroup['key'], today: string): stri
   return [day, amount || clock].filter(Boolean).join(', ')
 }
 
-function secondaryText({ task }: TaskItem, group: TaskGroup['key']): string | undefined {
-  if (REPEATING.includes(group) && isRoutineTask(task)) return describeRecurrence(task)
-  return topicLabel(task)
+function secondaryOf({ task }: TaskItem, group: TaskGroup['key']) {
+  if (REPEATING.includes(group) && isRoutineTask(task)) {
+    return (
+      <Meta>
+        <span className="flex min-w-0 max-w-full items-center gap-1.5">
+          <TopicDot topicId={task.topic_id} />
+          <MetaPart>{describeRecurrence(task)}</MetaPart>
+        </span>
+      </Meta>
+    )
+  }
+  if (!topicLabel(task)) return undefined
+  return (
+    <Meta>
+      <TopicName task={task} />
+    </Meta>
+  )
 }
 
 export function TaskRow({ item, group, today, onOpen, onComplete, busy }: TaskRowProps) {
@@ -69,7 +84,7 @@ export function TaskRow({ item, group, today, onOpen, onComplete, busy }: TaskRo
       testid="task-row"
       even
       title={<span className="line-clamp-2">{task.title}</span>}
-      secondary={secondaryText(item, group)}
+      secondary={secondaryOf(item, group)}
       value={
         value ? (
           <span className={cn('whitespace-nowrap text-secondary font-medium tabular-nums', group === 'overdue' ? 'text-danger' : 'text-ink2')}>{value}</span>

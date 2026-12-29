@@ -1,7 +1,8 @@
+import { aboutNode } from '../../components/Meta'
 import { minutesToTime } from '../../lib/dates'
 import type { GoalItem, ScheduleItem } from '../../lib/dayPlan'
 import { duration } from '../../lib/format'
-import { aboutOf, isOpen, titleOf } from '../../lib/occurrences'
+import { isOpen, titleOf } from '../../lib/occurrences'
 import { Row, cn } from '../../ui'
 import { DoneButton } from './OccurrenceRow'
 
@@ -24,13 +25,12 @@ export function ScheduleRow({ item, onOpen, onComplete, busy }: DayRowProps & { 
   const current = item.moment === 'now' && isOpen(o)
   const faded = item.moment === 'past' || !isOpen(o)
   const skipped = o.status === 'skipped'
-  const about = [aboutOf(o), item.block ? duration(item.end - item.start) : undefined].filter(Boolean).join(' · ')
   return (
     <Row
       testid="occurrence-row"
       even
       title={<span className="line-clamp-2">{titleOf(o)}</span>}
-      secondary={about || undefined}
+      secondary={aboutNode(o, item.block ? duration(item.end - item.start) : undefined)}
       muted={faded}
       selected={current}
       value={<RowValue tone={faded ? 'text-muted' : undefined}>{skipped ? (o.moved_note ?? 'пропущено') : current && item.block ? `идёт до ${minutesToTime(item.end % (24 * 60))}` : minutesToTime(item.start)}</RowValue>}
@@ -48,7 +48,7 @@ export function GoalRow({ item, onOpen, onComplete, busy }: DayRowProps & { item
       testid="occurrence-row"
       even
       title={<span className="line-clamp-2">{titleOf(o)}</span>}
-      secondary={aboutOf(o)}
+      secondary={aboutNode(o)}
       muted={!isOpen(o)}
       value={
         skipped ? (

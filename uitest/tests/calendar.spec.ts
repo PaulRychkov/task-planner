@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { LONG_TITLES, chooseDay, day, freezeClock, isPhone, noSideScroll, oatmeal, occurrenceOf, openPlan, pressBack, program, save, seedTask, shot } from './helpers'
+import { LONG_TITLES, chooseDay, day, freezeClock, isPhone, noSideScroll, oatmeal, occurrenceOf, occurrencesBetween, openPlan, pressBack, program, save, seedTask, seedTopic, shot } from './helpers'
 
 test.beforeEach(async ({ request, page }) => {
   test.skip(!isPhone(page), 'phone only')
@@ -118,7 +118,7 @@ test('the grid opens at the current time today and at the first event on another
 test('a tap on an empty time shows a draft and opens a new event there, and closing removes it', async ({ page }) => {
   await open(page)
   await expect(page.getByTestId('grid-hint')).toContainText('Нажмите на время')
-  await expect(page.getByTestId('untimed-strip')).toBeVisible()
+  await expect(page.getByTestId('untimed-strip')).toHaveCount(0)
   await page.getByTestId('time-scroll').evaluate((node) => (node.scrollTop = 14 * (node.scrollHeight / 24)))
   const col = (await column(page).boundingBox())!
   const hour = col.height / 24
@@ -234,7 +234,7 @@ test('a tap on a block opens the sheet, where it is completed, skipped or postpo
   await expect(block(page, 'Приём', 1)).toBeVisible()
 })
 
-test('the line above the grid holds to-dos, goals, the workout and food, and folds the rest', async ({ page, request }) => {
+test('the line above the grid holds to-dos, goals, the workout and food in one row and folds the rest', async ({ page, request }) => {
   for (const title of ['Купить подарок', 'Отправить документы', 'Позвонить маме', 'Разобрать почту', 'Полить цветы']) await seedTask(request, { title })
   await seedTask(request, { title: 'Английский', effort: 60 })
   await seedTask(request, { title: 'Алгоритмы', effort: 45 })
@@ -243,16 +243,11 @@ test('the line above the grid holds to-dos, goals, the workout and food, and fol
   await open(page)
   const strip = page.getByTestId('untimed-strip')
   await expect(strip.getByTestId('goals-chip')).toContainText('1 ч 45 мин')
-  await expect(strip.getByTestId('goals-chip')).toHaveAttribute('aria-label', 'Цели по времени: 1 ч 45 мин')
-  await expect(strip.getByTestId('occurrence-done').first()).toBeVisible()
+  await expect(strip.getByTestId('goals-chip')).toHaveAttribute('aria-label', 'Цели на день: 1 ч 45 мин')
   await expect(strip.getByTestId('food-chip')).toContainText('357')
   await expect(strip.getByTestId('workout-chip')).toContainText('Грудь')
-  await expect(strip.getByTestId('strip-more')).toContainText('ещё')
-  expect((await strip.boundingBox())!.height).toBeLessThanOrEqual(96)
-
-  await strip.getByTestId('occurrence-done').first().click()
-  await expect(strip.getByTestId('occurrence-done').filter({ has: page.locator('svg') })).toHaveCount(0)
-  await expect.poll(async () => (await (await request.get(`/api/v1/occurrences?from=${day()}&to=${day()}&status=completed`)).json()).length).toBe(1)
+  await expect(strip.getByTestId('strip-more')).toContainText(/ещё \d|\d (дело|дела|дел)/)
+  expect((await strip.boundingBox())!.height).toBeLessThanOrEqual(56)
 
   await strip.getByTestId('strip-more').click()
   await expect(page.getByTestId('day-sheet').getByTestId('day-tasks').getByTestId('occurrence-row')).toHaveCount(5)
@@ -272,6 +267,75 @@ test('the line above the grid holds to-dos, goals, the workout and food, and fol
   await strip.getByTestId('workout-chip').click()
   await expect(page.getByTestId('records-sheet').getByTestId('planned-card')).toContainText('Грудь')
   await expect(page.getByTestId('records-sheet')).not.toContainText('Овсянка')
+})
+
+test('without a workout and food the line shows only to-dos, which are ticked right there', async ({ page, request }) => {
+  await seedTask(request, { title: 'Купить подарок' })
+  await seedTask(request, { title: 'Полить цветы' })
+  await open(page)
+  const strip = page.getByTestId('untimed-strip')
+  await expect(strip.getByTestId('food-chip')).toHaveCount(0)
+  await expect(strip.getByTestId('workout-chip')).toHaveCount(0)
+  await expect(strip.getByTestId('goals-chip')).toHaveCount(0)
+  await strip.getByTestId('occurrence-done').first().click()
+  await expect.poll(async () => (await (await request.get(`/api/v1/occurrences?from=${day()}&to=${day()}&status=completed`)).json()).length).toBe(1)
+})
+
+test('when the next event is far off a line leads to it, and it goes away once the event is in sight', async ({ page, request }) => {
+  await freezeClock(page, '09:00')
+  await seedTask(request, { title: 'Вечерний созвон', time: '22:00', duration: 60 })
+  await open(page)
+  const next = page.getByTestId('next-line')
+  await expect(next).toContainText('Дальше: в 22:00')
+  await expect(next).toContainText('Вечерний созвон')
+  const marker = (await page.getByTestId('time-marker').boundingBox())!
+  const view = (await page.getByTestId('time-scroll').boundingBox())!
+  expect(marker.y).toBeGreaterThanOrEqual(view.y)
+  await shot(page, 'calendar-next-line')
+  await next.click()
+  await expect(block(page, 'Вечерний созвон')).toBeInViewport()
+  await expect(next).toHaveCount(0)
+})
+
+test('with nothing left today the line leads to tomorrow', async ({ page, request }) => {
+  await freezeClock(page, '21:00')
+  await seedTask(request, { title: 'Утренняя планёрка', shift: 1, time: '09:00', duration: 30 })
+  await open(page)
+  await expect(page.getByTestId('next-line')).toContainText('Дальше: завтра в 09:00')
+  await page.getByTestId('next-line').click()
+  await expect(block(page, 'Утренняя планёрка', 1)).toBeInViewport()
+})
+
+test('the list is a named view beside the calendar ones', async ({ page, request }) => {
+  await seedTask(request, { title: 'Разобрать почту' })
+  await open(page)
+  await expect(page.getByTestId('plan-tab-tasks')).toHaveText('Список')
+  await page.getByTestId('plan-tab-tasks').click()
+  await expect(page.getByTestId('tasks-pane')).toContainText('Разобрать почту')
+  await expect(page.getByTestId('plan-tab-tasks')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('bottom-plan')).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByTestId('task-add')).toHaveText('Добавить задачу')
+  await page.getByTestId('view-month').click()
+  await expect(page.getByTestId('month-grid')).toBeVisible()
+  await expect(page.getByTestId('view-month')).toHaveAttribute('aria-selected', 'true')
+})
+
+test('a topic keeps its own colour in the grid, the month and the list', async ({ page, request }) => {
+  const work = await seedTopic(request, 'Работа')
+  const home = await seedTopic(request, 'Дом')
+  await seedTask(request, { title: 'Отчёт', time: '07:00', duration: 60, topicId: work.id })
+  await seedTask(request, { title: 'Уборка', time: '09:00', duration: 60, topicId: home.id })
+  await open(page)
+  const fill = (title: string) => block(page, title).evaluate((node) => getComputedStyle(node).backgroundColor)
+  const [first, second] = [await fill('Отчёт'), await fill('Уборка')]
+  expect(first).not.toBe(second)
+  await page.getByTestId('view-month').click()
+  const dots = page.getByTestId(`cell-${day()}`).locator('[data-dot]')
+  await expect(dots).toHaveCount(2)
+  expect(await dots.evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).backgroundColor))).toEqual([first, second])
+  await page.getByTestId('plan-tab-tasks').click()
+  const dot = page.getByTestId('task-row').filter({ hasText: 'Отчёт' }).getByTestId('topic-dot')
+  expect(await dot.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(first)
 })
 
 test('a past day keeps its workout and food history one tap away', async ({ page, request }) => {
@@ -300,25 +364,34 @@ test('the date picker jumps far away', async ({ page, request }) => {
   await expect(block(page, 'Далёкое', 40)).toBeVisible()
 })
 
-test('the month says what is on each day, leads into the day and back returns to it', async ({ page, request }) => {
+test('the month marks each day, lists the chosen one below and leads into it', async ({ page, request }) => {
   await seedTask(request, { title: 'Декларация', shift: 2 })
   await seedTask(request, { title: 'Распорядок', kind: 'daily', time: '08:00', duration: 30 })
   await save(request, 'program', program)
   await open(page)
   await page.getByTestId('view-month').click()
   const cell = page.getByTestId(`cell-${day(2)}`)
-  await expect(cell).toContainText('Декларация')
+  await expect(cell).toHaveAttribute('aria-label', /Декларация/)
+  await expect(cell.locator('[data-dot]')).toHaveCount(1)
   await expect(cell).toHaveAttribute('data-state', 'open')
-  await expect(page.getByTestId('month-grid')).not.toContainText('Распорядок')
-  await expect(page.getByTestId(`cell-${day()}`)).toContainText('Грудь')
+  await expect(page.getByTestId(`cell-${day()}`)).toHaveAttribute('aria-label', /Грудь/)
+  await expect(page.getByTestId(`cell-${day()}`)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('agenda-row').filter({ hasText: 'Распорядок' })).toContainText('08:00')
+  await expect(page.getByTestId('agenda-workout')).toContainText('Грудь')
   await noSideScroll(page)
   await shot(page, 'calendar-month')
   await cell.click()
+  await expect(cell).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('month-grid')).toBeVisible()
+  await expect(page.getByTestId('agenda-row').filter({ hasText: 'Декларация' })).toBeVisible()
+  await page.getByTestId('month-open-day').click()
   await expect(column(page, 2)).toBeVisible()
   await expect(page.getByTestId('view-day')).toHaveAttribute('aria-selected', 'true')
   expect(await pressBack(page)).toBe(true)
   await expect(page.getByTestId('month-grid')).toBeVisible()
   await expect(page.getByTestId('view-month')).toHaveAttribute('aria-selected', 'true')
+  await page.getByTestId(`cell-${day(2)}`).click()
+  await expect(column(page, 2)).toBeVisible()
 })
 
 test('a swipe turns the month without an empty flash', async ({ page, request }) => {
@@ -327,7 +400,8 @@ test('a swipe turns the month without an empty flash', async ({ page, request })
   await page.getByTestId('view-month').click()
   const title = await page.getByTestId('calendar-title').innerText()
   const touch = await finger(page)
-  await touch.swipe({ x: 330, y: 500 }, { x: 60, y: 505 })
+  const grid = (await page.getByTestId('month-grid').boundingBox())!
+  await touch.swipe({ x: 330, y: grid.y + grid.height / 2 }, { x: 60, y: grid.y + grid.height / 2 + 5 })
   await expect(page.getByTestId('calendar-title')).not.toHaveText(title)
   await expect(page.getByTestId('month-grid')).toBeVisible()
   await page.getByTestId('calendar-today').click()
@@ -359,8 +433,8 @@ test('at 360 px nothing is cut off or scrolls sideways in any view', async ({ pa
   await save(request, 'program', program)
   await request.post('/api/v1/records/meal', { data: { data: oatmeal, date: day(), at: `${day()}T03:00:00Z` } })
   await open(page)
-  for (const view of ['day', '3days', 'month']) {
-    await page.getByTestId(`view-${view}`).click()
+  for (const view of ['view-day', 'view-3days', 'view-month', 'plan-tab-tasks']) {
+    await page.getByTestId(view).click()
     await noSideScroll(page)
     const clipped = await page.getByTestId('calendar-header').evaluate((header) =>
       Array.from(header.querySelectorAll<HTMLElement>('button, h2'))
@@ -371,8 +445,10 @@ test('at 360 px nothing is cut off or scrolls sideways in any view', async ({ pa
         .map((el) => el.textContent ?? el.getAttribute('aria-label')),
     )
     expect(clipped, view).toEqual([])
-    const bottom = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
-    expect(bottom, `${view} fits the screen`).toBeLessThanOrEqual(0)
+    if (view !== 'plan-tab-tasks') {
+      const bottom = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
+      expect(bottom, `${view} fits the screen`).toBeLessThanOrEqual(0)
+    }
     await shot(page, `calendar-360-${view}`)
   }
 })
@@ -412,7 +488,7 @@ test('the title of a long block stays in sight while its middle is on screen', a
   expect(title.y - view.y).toBeLessThan(12)
 })
 
-test('at 130% text size on a narrow phone the header fits and every month entry stays on one line', async ({ page, request }) => {
+test('at 130% text size on a narrow phone the header fits and the month marks stay inside their days', async ({ page, request }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   await save(request, 'program', program)
   await seedTask(request, { title: 'Обед', time: '07:00', duration: 60 })
@@ -423,7 +499,7 @@ test('at 130% text size on a narrow phone the header fits and every month entry 
   const cut = () =>
     page.evaluate(() =>
       Array.from(document.querySelectorAll<HTMLElement>('[data-testid="calendar-header"] :is(button, h2, [role="tablist"]), [data-testid="time-grid"] [aria-hidden] > span, [data-testid="month-grid"] [aria-current="date"] span span'))
-        .filter((el) => el.offsetParent !== null && !el.closest('[inert]') && !el.hasAttribute('data-entry'))
+        .filter((el) => el.offsetParent !== null && !el.closest('[inert], [data-swipe-track] > [aria-hidden]'))
         .filter((el) => {
           const box = el.getBoundingClientRect()
           return el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0 ? true : box.left < -0.5 || box.right > window.innerWidth + 0.5
@@ -435,12 +511,10 @@ test('at 130% text size on a narrow phone the header fits and every month entry 
     await noSideScroll(page)
     await expect.poll(cut, { message: view }).toEqual([])
   }
-  const entries = page.getByTestId('month-grid').locator('[aria-current="date"] [data-entry]')
-  await expect(entries.first()).toBeVisible()
-  const broken = await entries.evaluateAll((nodes) =>
-    nodes.filter((node) => getComputedStyle(node).whiteSpace !== 'nowrap' || node.scrollHeight > node.clientHeight + 1).map((node) => node.textContent),
-  )
-  expect(broken).toEqual([])
+  const cell = (await page.getByTestId(`cell-${day()}`).boundingBox())!
+  const marks = (await page.getByTestId(`cell-${day()}`).getByTestId('day-dots').boundingBox())!
+  expect(marks.y + marks.height).toBeLessThanOrEqual(cell.y + cell.height + 0.5)
+  await expect(page.getByTestId('agenda-row')).toHaveCount(2)
 })
 
 test('a long name keeps to its lines in the grid and in the month', async ({ page, request }) => {
@@ -454,10 +528,10 @@ test('a long name keeps to its lines in the grid and in the month', async ({ pag
   expect(await event.getByText(LONG_TITLES[0], { exact: true }).evaluate((node) => getComputedStyle(node).overflow)).toBe('hidden')
   await page.getByTestId('view-month').click()
   for (const title of [LONG_TITLES[0], LONG_TITLES[1]]) {
-    const entry = page.getByTestId(`cell-${day()}`).getByText(title, { exact: true })
+    const entry = page.getByTestId('agenda-row').getByText(title, { exact: true })
     const lines = await entry.evaluate((node) => Math.round(node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight)))
     expect(lines, title).toBeGreaterThanOrEqual(1)
-    expect(lines, title).toBeLessThanOrEqual(3)
+    expect(lines, title).toBeLessThanOrEqual(2)
   }
 })
 
@@ -497,3 +571,35 @@ test('while the day loads the grid already stands at the current time', async ({
   await expect(page.getByTestId('grid-skeleton')).toHaveCount(0)
   expect(Math.round((await scrollTop(page)) / hour)).toBe(14)
 })
+
+test('at 130% text size on a narrow phone the day chips keep to one row and a moved time is shown whole', async ({ page, request }) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  await seedTask(request, { title: 'Купить продукты на неделю' })
+  await seedTask(request, { title: 'Отчёт', effort: 165 })
+  await seedTask(request, { title: 'Планёрка', time: '09:00', duration: 30 })
+  const usual = await seedTask(request, { title: 'Прогулка', kind: 'daily', time: '21:00', duration: 30 })
+  const today = (await occurrencesBetween(request, 0, 0)).find((o) => o.task?.title === 'Прогулка')!
+  expect((await request.post(`/api/v1/occurrences/${today.id}/skip`)).ok()).toBeTruthy()
+  const moved = { title: 'Прогулка', recurrence_kind: 'once', start_date: day(), start_time_minutes: 1320, estimated_duration_minutes: 30, source: 'day_change', external_id: `${usual.id}:${day()}` }
+  expect((await request.post('/api/v1/tasks', { data: moved })).ok()).toBeTruthy()
+  await save(request, 'program', program)
+  await request.post('/api/v1/records/meal', { data: { data: oatmeal, date: day(), at: `${day()}T03:00:00Z` } })
+  await open(page)
+  await page.addStyleTag({ content: ':root{--fs:1.3}' })
+  const strip = page.getByTestId('untimed-strip')
+  await expect(strip.getByTestId('food-chip')).toBeVisible()
+  await expect(strip.getByTestId('workout-chip')).toBeVisible()
+  await expect.poll(async () => (await strip.boundingBox())!.height).toBeLessThanOrEqual(60)
+  await shot(page, 'calendar-130-strip')
+  await page.getByTestId('bottom-today').click()
+  const row = page.getByTestId('occurrence-row').filter({ hasText: 'Прогулка' })
+  const frame = (await row.boundingBox())!
+  for (const part of ['только сегодня,', 'обычно 21:00']) {
+    const text = row.getByText(part, { exact: true })
+    await expect(text).toBeVisible()
+    const box = (await text.boundingBox())!
+    expect(box.x + box.width, part).toBeLessThanOrEqual(frame.x + frame.width)
+    expect(await text.evaluate((node) => node.scrollWidth - node.clientWidth), part).toBeLessThanOrEqual(1)
+  }
+})
+

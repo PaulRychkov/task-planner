@@ -54,6 +54,23 @@ const SCREENS: ScreenCase[] = [
   { name: 'goals', open: via('goals'), ready: 'goals-view', touch: true },
 ]
 
+async function brokenLabels(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLElement>('dl dt'))
+      .filter((label) => {
+        const node = label.firstChild
+        if (!node || node.nodeType !== Node.TEXT_NODE) return false
+        const range = document.createRange()
+        return Array.from((node.textContent ?? '').matchAll(/\S+/g)).some((word) => {
+          range.setStart(node, word.index ?? 0)
+          range.setEnd(node, (word.index ?? 0) + word[0].length)
+          return range.getClientRects().length > 1
+        })
+      })
+      .map((label) => label.textContent ?? ''),
+  )
+}
+
 async function smallTargets(page: Page): Promise<string[]> {
   return page.evaluate((min) => {
     const selector = 'button, a[href], input:not([type=hidden]), select, textarea, [role=switch], [role=tab]'
@@ -147,6 +164,7 @@ test('phone at 130% text size keeps the main screens and the form inside the wid
     await page.addStyleTag({ content: ':root{--fs:1.3}' })
     await expect(page.getByTestId(screen.ready)).toBeVisible()
     await noSideScroll(page)
+    expect(await brokenLabels(page), screen.name).toEqual([])
     await shot(page, `${screen.name}-130`)
   }
   await page.goto('/')

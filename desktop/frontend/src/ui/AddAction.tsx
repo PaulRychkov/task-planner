@@ -18,7 +18,7 @@ export function AddAction({ label, onClick, testid }: AddActionProps) {
   useLayoutEffect(() => setDock(document.getElementById(ADD_DOCK_ID)), [desktop])
   if (desktop) {
     return (
-      <Button variant="primary" icon={Plus} onClick={onClick} data-testid={testid}>
+      <Button variant="primary" icon={Plus} onClick={onClick} data-testid={testid} className="whitespace-nowrap font-semibold">
         {label}
       </Button>
     )
@@ -29,7 +29,7 @@ export function AddAction({ label, onClick, testid }: AddActionProps) {
       type="button"
       onClick={onClick}
       data-testid={testid}
-      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-tint px-4 text-body font-semibold text-accent active:bg-tint-press"
+      className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-body font-semibold text-white shadow-card active:brightness-90"
     >
       <Plus size={22} aria-hidden />
       {label}

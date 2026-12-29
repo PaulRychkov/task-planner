@@ -1,24 +1,24 @@
 import { useState } from 'react'
 import type { FeatureSwitches } from '../../../../features'
-import { addDays, addMonths, fromISO, monthTitle, sameMonth } from '../../../../lib/dates'
+import { addDays, addMonths, fromISO, monthTitle } from '../../../../lib/dates'
 import { useToday } from '../../../../lib/useToday'
 import { useLayer } from '../../../../nav/layers'
 import { OfflineLine } from '../../../../shell/Screen'
 import type { Occurrence, Task } from '../../../../types'
 import { AddAction } from '../../../../ui'
+import { PlanHeader, rememberMode, rememberedMode, type CalendarMode, type PlanView } from '../../PlanHeader'
 import { OccurrenceSheet } from '../../../today/OccurrenceSheet'
 import { useOccurrenceActions } from '../../../today/occurrenceActions'
 import { DatePickerSheet } from './DatePickerSheet'
 import { DaysPane, type Slot } from './DaysPane'
 import { DaySheet, RecordsSheet, type RecordsPart } from './DaySheets'
 import { MonthPane } from './MonthPane'
-import { PhoneHeader, type PhoneView } from './PhoneHeader'
 import { useMoveTime } from './useMoveTime'
 import { useRangeData } from './useRangeData'
 
 interface PhoneCalendarProps {
   features: FeatureSwitches
-  onTasks: () => void
+  onList: () => void
   draft: Slot | null
   onAdd: (date: string) => void
   onSlot: (date: string, start: number) => void
@@ -27,22 +27,15 @@ interface PhoneCalendarProps {
 
 type Panel = { kind: 'picker' } | { kind: 'day'; date: string } | { kind: 'records'; date: string; part: RecordsPart }
 
-const STORE = 'calendar-view'
-
-function remembered(): PhoneView {
-  const stored = localStorage.getItem(STORE)
-  return stored === '3days' || stored === 'month' ? stored : 'day'
-}
-
 function titleFor(selected: string, today: string): string {
   const title = monthTitle(selected)
   return fromISO(selected).getFullYear() === fromISO(today).getFullYear() ? title.replace(/\s\d{4}$/, '') : title
 }
 
-export function PhoneCalendar({ features, onTasks, draft, onAdd, onSlot, onEdit }: PhoneCalendarProps) {
+export function PhoneCalendar({ features, onList, draft, onAdd, onSlot, onEdit }: PhoneCalendarProps) {
   const today = useToday()
   const [selected, setSelected] = useState(today)
-  const [chosen, setChosen] = useState<PhoneView>(remembered)
+  const [chosen, setChosen] = useState<CalendarMode>(rememberedMode)
   const [drilledFrom, setDrilledFrom] = useState<string | null>(null)
   const [jump, setJump] = useState(0)
   const [openId, setOpenId] = useState<string | null>(null)
@@ -50,7 +43,7 @@ export function PhoneCalendar({ features, onTasks, draft, onAdd, onSlot, onEdit 
   const actions = useOccurrenceActions()
   const data = useRangeData(selected, features)
   const moving = useMoveTime(data.byDate)
-  const view: PhoneView = drilledFrom === null ? chosen : 'day'
+  const view: CalendarMode = drilledFrom === null ? chosen : 'day'
   const opened = openId ? [...moving.byDate.values()].flat().find((o) => o.id === openId) : undefined
   const close = () => setPanel(null)
   const open = (occurrence: Occurrence) => setOpenId(occurrence.id)
@@ -65,8 +58,9 @@ export function PhoneCalendar({ features, onTasks, draft, onAdd, onSlot, onEdit 
     setJump((count) => count + 1)
   }
 
-  const choose = (next: PhoneView) => {
-    localStorage.setItem(STORE, next)
+  const choose = (next: PlanView) => {
+    if (next === 'list') return onList()
+    rememberMode(next)
     setDrilledFrom(null)
     setChosen(next)
   }
@@ -76,21 +70,17 @@ export function PhoneCalendar({ features, onTasks, draft, onAdd, onSlot, onEdit 
     goTo(date)
   }
 
-  const addDate = view === 'month' && sameMonth(selected, today) ? today : selected
-
   return (
     <div data-testid="calendar-pane" className="flex min-h-0 grow flex-col">
-      <PhoneHeader
-        today={today}
-        away={selected !== today}
+      <PlanHeader
         title={titleFor(selected, today)}
         view={view}
-        onToday={() => goTo(today)}
+        today={today}
+        onToday={selected !== today ? () => goTo(today) : undefined}
         onPick={() => setPanel({ kind: 'picker' })}
         onView={choose}
-        onTasks={onTasks}
+        action={<AddAction label="Добавить задачу" onClick={() => onAdd(selected)} testid="task-add" />}
       />
-      <AddAction label="Добавить задачу" onClick={() => onAdd(addDate)} testid="task-add" />
       <OfflineLine />
       {view === 'month' ? (
         <MonthPane
@@ -98,9 +88,13 @@ export function PhoneCalendar({ features, onTasks, draft, onAdd, onSlot, onEdit 
           today={today}
           data={data}
           byDate={moving.byDate}
-          sport={features.on('sport.calendar')}
+          features={features}
+          actions={actions}
           onShift={(direction) => setSelected((current) => addMonths(current, direction))}
+          onSelect={goTo}
           onDrill={drill}
+          onOpen={open}
+          onRecords={(date, part) => setPanel({ kind: 'records', date, part })}
         />
       ) : (
         <DaysPane
@@ -130,8 +124,7 @@ export function PhoneCalendar({ features, onTasks, draft, onAdd, onSlot, onEdit 
           onClose={close}
           onPick={(date) => {
             close()
-            if (view === 'month') drill(date)
-            else goTo(date)
+            goTo(date)
           }}
         />
       )}

@@ -4,6 +4,7 @@ import { useResource } from './resource'
 export interface Link {
   waitingForFirst: boolean
   troubled: boolean
+  trouble: string
   text: string
 }
 
@@ -37,12 +38,12 @@ export function describeLink(status: LinkStatus, now: number): Link {
   const never = Number.isNaN(last) || last <= 0
   const trouble = status.trouble ? (TROUBLES[status.trouble] ?? 'Обмен не прошёл') : ''
   if (never) {
-    return { waitingForFirst: true, troubled: trouble !== '', text: trouble ? `${trouble}, данные ещё не загружены` : 'Загружаю данные с сервера' }
+    return { waitingForFirst: true, troubled: trouble !== '', trouble, text: trouble ? `${trouble}, данные ещё не загружены` : 'Загружаю данные с сервера' }
   }
   const age = Math.max(0, now - last)
-  if (!trouble) return { waitingForFirst: false, troubled: false, text: age < FRESH_MS ? 'Обновлено только что' : `Обновлено ${passed(age)} назад` }
+  if (!trouble) return { waitingForFirst: false, troubled: false, trouble, text: age < FRESH_MS ? 'Обновлено только что' : `Обновлено ${passed(age)} назад` }
   const since = age < FRESH_MS ? 'последний обмен только что' : `последний обмен ${passed(age)} назад`
-  return { waitingForFirst: false, troubled: true, text: `${trouble}, ${since}. Изменения сохранены здесь и уйдут сами` }
+  return { waitingForFirst: false, troubled: true, trouble, text: `${trouble}, ${since}. Изменения сохранены здесь и уйдут сами` }
 }
 
 export function useLink(): Link | null {

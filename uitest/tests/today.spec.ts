@@ -375,3 +375,25 @@ test('adding a task is one button: in the header on desktop, a bar above the tab
   await page.getByTestId('task-add').click()
   await expect(page.getByTestId('task-editor')).toBeVisible()
 })
+
+test('the add button looks and stands the same on every screen', async ({ page }) => {
+  test.skip(!isPhone(page), 'phone only')
+  const cases = [
+    { open: 'bottom-today', id: 'task-add', label: 'Добавить задачу' },
+    { open: 'bottom-plan', id: 'task-add', label: 'Добавить задачу' },
+    { open: 'bottom-sport', id: 'workout-record', label: 'Записать тренировку' },
+    { open: 'bottom-nutrition', id: 'meal-add-phone', label: 'Записать еду' },
+    { open: 'goals', id: 'measure-add', label: 'Записать замер' },
+  ]
+  const seen: string[] = []
+  for (const screen of cases) {
+    if (screen.open === 'goals') await openSection(page, 'goals')
+    else await page.getByTestId(screen.open).click()
+    const button = page.getByTestId(screen.id)
+    await expect(button).toHaveText(screen.label)
+    const box = (await button.boundingBox())!
+    const paint = await button.evaluate((node) => getComputedStyle(node).backgroundColor)
+    seen.push(`${Math.round(box.x)},${Math.round(box.y)},${Math.round(box.width)},${Math.round(box.height)},${paint}`)
+  }
+  expect(new Set(seen).size, seen.join(' | ')).toBe(1)
+})

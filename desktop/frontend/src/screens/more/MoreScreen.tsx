@@ -54,7 +54,7 @@ export default function MoreScreen({ features }: { features: FeatureSwitches }) 
     <Screen testid="more-screen" title="Ещё">
       <List>
         {(features.on('goals') || features.on('body')) && (
-          <Row testid="more-goals" leading={<Chip icon={Target} />} title={goalsLabel(features)} secondary={goalsNote} onPress={() => navigate('goals')} chevron />
+          <Row testid="more-goals" leading={<Chip icon={Target} />} title={goalsLabel(features)} secondary={goalsNote} onPress={() => navigate('goals')} chevron wrap />
         )}
         <Row
           testid="more-stats"
@@ -63,9 +63,10 @@ export default function MoreScreen({ features }: { features: FeatureSwitches }) 
           secondary={done > 0 ? `Выполнено: ${done} за неделю` : 'Итоги по дням и темам'}
           onPress={() => navigate('stats')}
           chevron
+          wrap
         />
-        <Row testid="more-topics" leading={<Chip icon={Tags} />} title="Темы" secondary={topicsNote} onPress={() => navigate('topics')} chevron />
-        <Row testid="more-settings" leading={<Chip icon={Settings} />} title="Настройки" secondary={settingsNote} onPress={() => navigate('settings')} chevron />
+        <Row testid="more-topics" leading={<Chip icon={Tags} />} title="Темы" secondary={topicsNote} onPress={() => navigate('topics')} chevron wrap />
+        <Row testid="more-settings" leading={<Chip icon={Settings} />} title="Настройки" secondary={settingsNote} onPress={() => navigate('settings')} chevron wrap />
       </List>
     </Screen>
   )

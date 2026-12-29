@@ -1,4 +1,5 @@
 import { Fragment } from 'react'
+import { useTopicTone } from '../../data/topicTones'
 import { minutesToTime } from '../../lib/dates'
 import type { ScheduleItem } from '../../lib/dayPlan'
 import { duration } from '../../lib/format'
@@ -31,6 +32,7 @@ function NowLine({ now }: { now: number }) {
 }
 
 export function DayRibbon({ items, now, selected, onSelect }: DayRibbonProps) {
+  const toneOfTopic = useTopicTone()
   if (items.length === 0) return null
   const sorted = [...items].sort((a, b) => a.start - b.start)
   const marker = sorted.findIndex((item) => item.start > now)
@@ -48,6 +50,7 @@ export function DayRibbon({ items, now, selected, onSelect }: DayRibbonProps) {
                 aria-pressed={selected === item.occurrence.id}
                 onClick={() => onSelect(item.occurrence)}
                 className={cn('min-w-0 flex-1 rounded-lg border-l-4 px-3 py-2 text-left', toneOf(item), selected === item.occurrence.id && 'ring-2 ring-accent ring-offset-1')}
+                style={item.occurrence.task?.topic_id ? { borderLeftColor: toneOfTopic(item.occurrence.task.topic_id).solid } : undefined}
               >
                 <span className="block break-words text-body">{titleOf(item.occurrence)}</span>
                 {item.block && (

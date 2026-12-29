@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { GoalView } from '../../wellness'
 import { Disclosure, Empty, Progress, Section, cn } from '../../ui'
 import { STATUS_TEXT, areaTitle, deadlineOf, figuresOf, isDone } from './goalData'
@@ -52,16 +53,16 @@ function Cards({ goals, onOpen, testid }: GoalListProps & { testid?: string }) {
   )
 }
 
-export function GoalList({ goals, onOpen }: GoalListProps) {
+export function GoalList({ goals, onOpen, action }: GoalListProps & { action?: ReactNode }) {
   const active = goals.filter((g) => g.goal.status === 'active')
   const past = goals.filter((g) => g.goal.status !== 'active')
   return (
     <>
-      <Section title="Цели" count={active.length || undefined} testid="goals-section">
+      <Section title="Цели" count={active.length || undefined} testid="goals-section" action={action}>
         {active.length === 0 ? (
           <div className="rounded-2xl bg-surface shadow-card md:border md:border-hairline md:shadow-none md:rounded-xl">
             <Empty testid="goals-empty" title="Целей пока нет">
-              Добавьте цель кнопкой или скажите боту: он запишет.
+              Добавьте цель кнопкой «{action ? 'Новая цель' : 'Добавить цель'}» или скажите боту: он запишет.
             </Empty>
           </div>
         ) : (

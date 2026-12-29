@@ -65,7 +65,7 @@ export default function NutritionScreen({ features }: { features: FeatureSwitche
       testid="nutrition-view"
       title="Питание"
       width="wide"
-      actions={<AddAction label="Добавить еду" onClick={add} testid={desktop ? 'meal-add' : 'meal-add-phone'} />}
+      actions={<AddAction label="Записать еду" onClick={add} testid={desktop ? 'meal-add' : 'meal-add-phone'} />}
     >
       <Columns
         side={

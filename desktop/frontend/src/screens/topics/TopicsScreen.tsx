@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Archive, ChevronRight, Plus } from 'lucide-react'
+import { TopicDot } from '../../components/Meta'
 import { useTasks, useTopics } from '../../data/queries'
 import { buildTopicTree, flattenTopicTree } from '../../lib/tree'
 import { count } from '../../lib/format'
@@ -24,6 +25,7 @@ function TopicLine({ topic, depth, tasksCount, onOpen }: { topic: Topic; depth: 
         {Array.from({ length: depth }, (_, level) => (
           <span key={level} aria-hidden className="-my-3 -mr-3 self-stretch border-l border-hairline" style={{ width: LEVEL_PX }} />
         ))}
+        <TopicDot topicId={topic.id} className="!h-3 !w-3" />
         <span className="min-w-0 flex-1">
           <span className={cn('block break-words text-body', topic.is_archived ? 'text-muted' : depth === 0 ? 'font-medium text-ink' : 'text-ink')}>{topic.name}</span>
           {topic.is_archived && (

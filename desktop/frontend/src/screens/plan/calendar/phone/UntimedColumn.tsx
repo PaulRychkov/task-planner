@@ -1,4 +1,5 @@
 import { Target } from 'lucide-react'
+import { TopicDot } from '../../../../components/Meta'
 import { dayMonth } from '../../../../lib/dates'
 import { isOpen, titleOf } from '../../../../lib/occurrences'
 import { cn } from '../../../../ui'
@@ -11,6 +12,7 @@ interface Line {
   text: string
   label?: string
   goal?: boolean
+  topicId?: string | null
   tone: string
 }
 
@@ -20,10 +22,11 @@ function linesOf(facts: DayFacts): Line[] {
   const lines: Line[] = facts.tasks.map((o) => ({
     key: o.id,
     text: titleOf(o),
+    topicId: o.task?.topic_id,
     tone: isOpen(o) ? 'border border-hairline bg-surface text-ink' : 'bg-fill text-muted line-through',
   }))
   const workout = facts.workout
-  if (workout && workout.state !== 'none') {
+  if (workout) {
     lines.push({
       key: 'workout',
       text: workout.state === 'done' ? `✓ ${workout.short}` : workout.short,
@@ -31,9 +34,9 @@ function linesOf(facts: DayFacts): Line[] {
     })
   }
   for (const o of facts.goals?.items ?? []) {
-    lines.push({ key: o.id, text: titleOf(o), label: `цель: ${titleOf(o)}`, goal: true, tone: isOpen(o) ? 'bg-tint text-ink' : 'bg-fill text-muted line-through' })
+    lines.push({ key: o.id, text: titleOf(o), label: `цель: ${titleOf(o)}`, goal: true, topicId: o.task?.topic_id, tone: isOpen(o) ? 'bg-tint text-ink' : 'bg-fill text-muted line-through' })
   }
-  if (facts.food?.eaten) lines.push({ key: 'food', text: facts.food.short, tone: 'bg-fill text-ink2' })
+  if (facts.food) lines.push({ key: 'food', text: facts.food.short, tone: 'bg-fill text-ink2' })
   return lines
 }
 
@@ -53,7 +56,8 @@ export function UntimedColumn({ date, facts, live, onDay }: { date: string; fact
         >
           {shown.map((line) => (
             <span key={line.key} className={cn(LINE, line.tone)}>
-              {line.goal && <Target size={11} className="mr-0.5 inline-block align-[-1px] text-accent" aria-hidden />}
+              {line.goal && !line.topicId && <Target size={11} className="mr-0.5 inline-block align-[-1px] text-accent" aria-hidden />}
+              <TopicDot topicId={line.topicId} className="mr-0.5 !h-1.5 !w-1.5 align-[1px]" />
               {line.text}
             </span>
           ))}

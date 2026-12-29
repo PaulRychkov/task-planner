@@ -7,11 +7,12 @@ interface ProgressProps {
   label?: string
   thin?: boolean
   track?: 'hairline' | 'surface' | 'inverse'
+  color?: string
 }
 
 const TRACKS = { hairline: 'bg-hairline', surface: 'bg-surface', inverse: 'bg-white/30' }
 
-export function Progress({ value, target, tone = 'plain', label, thin, track = 'hairline' }: ProgressProps) {
+export function Progress({ value, target, tone = 'plain', label, thin, track = 'hairline', color }: ProgressProps) {
   const share = target > 0 ? Math.min(100, Math.max(0, (value / target) * 100)) : 0
   return (
     <div
@@ -24,7 +25,7 @@ export function Progress({ value, target, tone = 'plain', label, thin, track = '
     >
       <div
         className={cn('h-full rounded-full', track === 'inverse' ? 'bg-white' : tone === 'bad' ? 'bg-danger' : tone === 'ok' ? 'bg-success' : 'bg-bright')}
-        style={{ width: `${share}%` }}
+        style={{ width: `${share}%`, backgroundColor: color }}
       />
     </div>
   )

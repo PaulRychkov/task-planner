@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, ClockAlert } from 'lucide-react'
+import { aboutNode } from '../../components/Meta'
 import { dayShort, daysBetween, minutesToTime } from '../../lib/dates'
 import { duration } from '../../lib/format'
-import { aboutOf, titleOf } from '../../lib/occurrences'
+import { titleOf } from '../../lib/occurrences'
 import type { Occurrence } from '../../types'
-import { List, Mark, Row, Section, cn } from '../../ui'
+import { List, Mark, Row, Section, cn, useShort } from '../../ui'
 import { NowCard } from './NowCard'
 import { DoneButton } from './OccurrenceRow'
 import { closedTitle, type DayGroups, type Entry } from './dayGroups'
@@ -56,6 +57,7 @@ function Note({ children }: { children: string }) {
 
 export function DayList({ groups, effort, today, now, actions, selected, overdueAction, onOpen }: DayListProps) {
   const [unfolded, setUnfolded] = useState(false)
+  const short = useShort()
   const { lead, next, timed, todo, goals, closed } = groups
 
   const row = (entry: Entry) => {
@@ -68,7 +70,7 @@ export function DayList({ groups, effort, today, now, actions, selected, overdue
         muted={entry.closed}
         selected={selected === occurrence.id}
         title={<span className="line-clamp-2">{titleOf(occurrence)}</span>}
-        secondary={aboutOf(occurrence)}
+        secondary={aboutNode(occurrence)}
         value={<Value entry={entry} today={today} />}
         prefix={<DoneButton goal={goal} occurrence={occurrence} onComplete={() => actions.complete(occurrence)} busy={actions.busy} />}
         onPress={() => onOpen(occurrence)}
@@ -85,39 +87,61 @@ export function DayList({ groups, effort, today, now, actions, selected, overdue
 
   const left = effort.target - effort.done
 
+  const card = lead && (
+    <NowCard
+      lead={lead}
+      next={next}
+      now={now}
+      selected={selected === lead.item.occurrence.id}
+      busy={actions.busy}
+      onOpen={() => onOpen(lead.item.occurrence)}
+      onComplete={() => actions.complete(lead.item.occurrence)}
+    />
+  )
+  const schedule = group('day-timed', 'По времени', timed)
+  const chores = group('day-tasks', 'Дела', todo, overdueAction)
+  const efforts = group('day-goals', 'Цели на день', goals, <Note>{left > 0 ? `осталось ${duration(left)}` : 'всё выполнено'}</Note>)
+  const folded = closed.length > 0 && (
+    <List className="mt-3">
+      <Row
+        testid="closed-toggle"
+        muted
+        expanded={unfolded}
+        title={closedTitle(closed)}
+        prefix={
+          <Mark>
+            <ChevronDown size={22} aria-hidden className={cn('text-muted transition-transform', unfolded && 'rotate-180')} />
+          </Mark>
+        }
+        onPress={() => setUnfolded(!unfolded)}
+      />
+      {unfolded && closed.map(row)}
+    </List>
+  )
+
+  if (short && card && (timed.length > 0 || todo.length > 0 || goals.length > 0)) {
+    return (
+      <div data-testid="day-list" className="grid grid-cols-2 items-start gap-3">
+        <div className="min-w-0">
+          {card}
+          {efforts}
+        </div>
+        <div className="min-w-0">
+          {schedule}
+          {chores}
+          {folded}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div data-testid="day-list">
-      {lead && (
-        <NowCard
-          lead={lead}
-          next={next}
-          now={now}
-          selected={selected === lead.item.occurrence.id}
-          busy={actions.busy}
-          onOpen={() => onOpen(lead.item.occurrence)}
-          onComplete={() => actions.complete(lead.item.occurrence)}
-        />
-      )}
-      {group('day-timed', 'По времени', timed)}
-      {group('day-tasks', 'Дела', todo, overdueAction)}
-      {group('day-goals', 'Цели на день', goals, <Note>{left > 0 ? `осталось ${duration(left)}` : 'всё выполнено'}</Note>)}
-      {closed.length > 0 && (
-        <List className="mt-3">
-          <Row
-            testid="closed-toggle"
-            muted
-            expanded={unfolded}
-            title={closedTitle(closed)}
-            prefix={
-              <Mark>
-                <ChevronDown size={22} aria-hidden className={cn('text-muted transition-transform', unfolded && 'rotate-180')} />
-              </Mark>
-            }
-            onPress={() => setUnfolded(!unfolded)}
-          />
-          {unfolded && closed.map(row)}
-        </List>
-      )}
+      {card}
+      {schedule}
+      {chores}
+      {efforts}
+      {folded}
     </div>
   )
 }

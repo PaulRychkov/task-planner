@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useConnectionWatch } from '../data/connection'
+import { TopicTones } from '../data/topicTones'
 import { useFeatures } from '../features'
 import { useLifecycle } from '../lifecycle'
 import { useRoute } from '../nav/router'
@@ -36,21 +37,23 @@ export default function AppShell() {
   useScrollPerScreen(screen)
 
   return (
-    <div className="flex min-h-dvh bg-canvas">
-      {desktop && <Rail items={nav.rail} active={screen} />}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <main className="flex min-w-0 flex-1 flex-col">
-          <ScreenSwitch screen={screen} features={features} lifecycle={lifecycle} desktop={desktop} />
-        </main>
-        {!desktop && (
-          <div className="sticky bottom-0 z-30">
-            <div id={ADD_DOCK_ID} className="border-t border-hairline bg-surface px-4 py-2 empty:hidden" />
-            <TabBar items={nav.tabs} active={screen} />
-          </div>
-        )}
+    <TopicTones>
+      <div className="flex min-h-dvh bg-canvas">
+        {desktop && <Rail items={nav.rail} active={screen} />}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <main className="flex min-w-0 flex-1 flex-col">
+            <ScreenSwitch screen={screen} features={features} lifecycle={lifecycle} desktop={desktop} />
+          </main>
+          {!desktop && (
+            <div className="sticky bottom-0 z-30">
+              <div id={ADD_DOCK_ID} className="border-t border-hairline bg-surface px-4 py-2 empty:hidden" />
+              <TabBar items={nav.tabs} active={screen} />
+            </div>
+          )}
+        </div>
+        <ToastHost />
+        {lifecycle.question && <CloseDialog question={lifecycle.question} onDone={() => lifecycle.ask(null)} />}
       </div>
-      <ToastHost />
-      {lifecycle.question && <CloseDialog question={lifecycle.question} onDone={() => lifecycle.ask(null)} />}
-    </div>
+    </TopicTones>
   )
 }

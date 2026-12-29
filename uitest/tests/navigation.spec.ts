@@ -29,13 +29,13 @@ test('the desktop has a rail with every section written out and no More', async 
   await expect(page.getByTestId('bottom-more')).toHaveCount(0)
 })
 
-test('a phone turned sideways still reaches the last section of the rail', async ({ page }) => {
+test('a phone turned sideways shows every section of the rail at once', async ({ page }) => {
   test.skip(!isPhone(page), 'phone only')
-  await page.setViewportSize({ width: 844, height: 390 })
+  await page.setViewportSize({ width: 844, height: 360 })
   await page.goto('/')
-  await page.getByTestId('nav-settings').scrollIntoViewIfNeeded()
-  await expect(page.getByTestId('nav-settings')).toBeInViewport({ ratio: 1 })
-  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  for (const id of ['today', 'plan', 'sport', 'nutrition', 'goals', 'stats', 'topics', 'settings']) {
+    await expect(page.getByTestId(`nav-${id}`)).toBeInViewport({ ratio: 1 })
+  }
   await page.getByTestId('nav-settings').click()
   await expect(page.getByTestId('settings-screen')).toBeVisible()
 })
@@ -74,7 +74,7 @@ test('every tab opens at its own place, not where the previous tab was scrolled'
 test('the address hash selects the screen and the plan tab', async ({ page }) => {
   await page.goto('/#/plan/tasks')
   await expect(page.getByTestId('tasks-pane')).toBeVisible()
-  await page.getByTestId('plan-tab-calendar').click()
+  await page.getByTestId(isPhone(page) ? 'view-day' : 'plan-tab-calendar').click()
   await expect(page.getByTestId('calendar-pane')).toBeVisible()
   expect(page.url()).toContain('#/plan/calendar')
 })

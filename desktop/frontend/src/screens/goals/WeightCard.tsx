@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Minus, Plus } from 'lucide-react'
+import { ArrowDown, ArrowUp, Minus } from 'lucide-react'
 import { Panel } from '../../components/wellness/blocks'
-import { Button, Segmented } from '../../ui'
+import { Segmented } from '../../ui'
 import { num } from '../../wellness'
 import type { BodySummary } from '../../wellness'
 import { BodyChart, dateOf } from './BodyChart'
@@ -67,15 +67,10 @@ function WeightChart({ body }: { body: BodySummary }) {
   )
 }
 
-export function WeightCard({ body, onMeasure }: { body: BodySummary; onMeasure: () => void }) {
+export function WeightCard({ body }: { body: BodySummary }) {
   return (
     <Panel testid="weight-card">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <WeightFigure body={body} />
-        <Button variant="tonal" icon={Plus} onClick={onMeasure} data-testid="measure-add">
-          Записать замер
-        </Button>
-      </div>
+      <WeightFigure body={body} />
       <WeightChart body={body} />
     </Panel>
   )

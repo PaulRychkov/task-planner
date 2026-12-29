@@ -1,8 +1,9 @@
 import { CalendarClock, Pencil, RotateCcw, SkipForward } from 'lucide-react'
+import { Meta, MetaPart, TopicName } from '../../components/Meta'
 import { relativeDay } from '../../lib/dates'
 import { describeRecurrence } from '../../lib/recurrence'
 import { duration } from '../../lib/format'
-import { canPostponeOccurrence, isBlock, isGoal, isOpen, timeRange, titleOf, topicLabel } from '../../lib/occurrences'
+import { canPostponeOccurrence, isBlock, isGoal, isOpen, timeRange, titleOf } from '../../lib/occurrences'
 import type { Occurrence, Task } from '../../types'
 import { Barbell, Button, List, Progress, Row, Sheet } from '../../ui'
 import type { OccurrenceActions } from './occurrenceActions'
@@ -21,15 +22,15 @@ interface OccurrenceSheetProps {
 function Facts({ occurrence, today }: { occurrence: Occurrence; today: string }) {
   const task = occurrence.task
   const time = timeRange(occurrence)
-  const lines = [
-    `${relativeDay(occurrence.date, today)}${time ? `, ${time}` : ''}`,
-    occurrence.day_change?.note ?? occurrence.moved_note,
-    topicLabel(task),
-    task ? describeRecurrence(task) : undefined,
-  ].filter(Boolean)
+  const note = occurrence.day_change?.note ?? occurrence.moved_note
   return (
     <div className="px-4 pb-2 md:px-6">
-      <p className="text-secondary text-muted">{lines.join(' · ')}</p>
+      <Meta className="text-secondary text-muted">
+        <MetaPart>{`${relativeDay(occurrence.date, today)}${time ? `, ${time}` : ''}`}</MetaPart>
+        <TopicName task={task} />
+        {note && <MetaPart>{note}</MetaPart>}
+        {task && !occurrence.day_change && <MetaPart>{describeRecurrence(task)}</MetaPart>}
+      </Meta>
       {task?.description && <p className="mt-2 whitespace-pre-line break-words text-body">{task.description}</p>}
     </div>
   )

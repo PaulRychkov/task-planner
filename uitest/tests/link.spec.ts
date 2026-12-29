@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openSection, resetServer } from './helpers'
+import { openSection, resetServer, seedTask } from './helpers'
 
 const NEVER = '0001-01-01T00:00:00Z'
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
@@ -27,6 +27,15 @@ test('until the first exchange the app says that the data is being loaded', asyn
   await linkIs(page, { last_ok: ago(0), trouble: '' })
   await page.reload()
   await expect(page.getByTestId('offline-line')).toHaveCount(0)
+})
+
+test('before the first exchange the line says that what is on screen is saved here', async ({ page, request }) => {
+  await seedTask(request, { title: 'Дело из памяти' })
+  await linkIs(page, { last_ok: NEVER, trouble: 'unreachable' })
+  await page.goto('/')
+  await expect(page.getByTestId('occurrence-row').or(page.getByTestId('today-now')).filter({ hasText: 'Дело из памяти' })).toBeVisible()
+  await expect(page.getByTestId('offline-line')).toContainText(/Нет связи\. Показано сохранённое здесь, на .*\d{2}:\d{2}/)
+  await expect(page.getByTestId('offline-line')).not.toContainText('ещё не загружены')
 })
 
 test('without the server the app keeps working and settings tell when the exchange was', async ({ page }) => {

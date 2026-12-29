@@ -12,4 +12,8 @@ export function useMedia(query: string): boolean {
   return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => false)
 }
 
-export const useDesktop = (): boolean => useMedia('(min-width: 768px)')
+const SIDEWAYS = '(min-width: 600px) and (max-height: 500px)'
+
+export const useDesktop = (): boolean => useMedia(`(min-width: 768px), ${SIDEWAYS}`)
+
+export const useShort = (): boolean => useMedia(SIDEWAYS)

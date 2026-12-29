@@ -64,7 +64,6 @@ export default function TodayScreen({ features }: { features: FeatureSwitches })
       title={desktop ? dayMonth(today) : `${weekdayOf(today)}, ${dayMonth(today)}`}
       subtitle={desktop ? weekdayFull(today) : undefined}
       width="wide"
-      pinned
       actions={
         <>
           {groups.total > 0 && (

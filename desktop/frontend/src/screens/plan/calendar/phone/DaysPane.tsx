@@ -1,11 +1,13 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import { TopicDot } from '../../../../components/Meta'
 import { useOnline } from '../../../../data/connection'
 import type { FeatureSwitches } from '../../../../features'
-import { addDays, dayMonth, fromISO, weekdayFull, weekdayOf, startOfWeekISO } from '../../../../lib/dates'
-import { isTimed, startOf } from '../../../../lib/occurrences'
+import { addDays, dayMonth, fromISO, minutesToTime, weekdayFull, weekdayOf, startOfWeekISO } from '../../../../lib/dates'
+import { isOpen, isTimed, startOf, titleOf } from '../../../../lib/occurrences'
 import { useNowMinutes } from '../../../../lib/useToday'
 import type { Occurrence } from '../../../../types'
-import { Notice, cn } from '../../../../ui'
+import { Notice, cn, useShort } from '../../../../ui'
 import { HourColumn } from '../grid/HourColumn'
 import { HourGutter } from '../grid/HourGutter'
 import { topOf, useTextMetrics, type GridScale } from '../grid/scale'
@@ -44,8 +46,51 @@ interface DaysPaneProps extends StripActions {
 const HOUR_PX = 64
 const EARLY_MINUTES = 8 * 60
 const LEAD_MINUTES = 60
+const NEAR_LEAD_MINUTES = 15
+const TITLE_MINUTES = 30
+const TOP_PAD_PX = 10
+const SIDE_ROWS = 6
 
 const daysFrom = (date: string, span: Span): string[] => Array.from({ length: span }, (_, i) => addDays(date, i))
+
+function leadFor(now: number, next: number, visible: number): number {
+  const needed = next - now + TITLE_MINUTES
+  if (needed + LEAD_MINUTES <= visible || needed + NEAR_LEAD_MINUTES > visible) return LEAD_MINUTES
+  return visible - needed
+}
+
+const scrollFor = (scale: GridScale, minutes: number): number => Math.max(0, TOP_PAD_PX + topOf(scale, Math.max(0, minutes)) - scale.linePx / 2 - 2)
+
+function wholeLabel(scale: GridScale, minutes: number): number {
+  const past = minutes % 60
+  return past > 0 && past * scale.hourPx < (scale.linePx + 4) * 60 ? minutes - past : minutes
+}
+
+const soonest = (items: Occurrence[], after: number): Occurrence | undefined =>
+  items.filter((o) => isOpen(o) && startOf(o)! > after).sort((a, b) => startOf(a)! - startOf(b)!)[0]
+
+function NextLine({ occurrence, day, onPress }: { occurrence: Occurrence; day?: string; onPress: () => void }) {
+  const Arrow = day ? ChevronRight : ChevronDown
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center px-3">
+      <button
+        type="button"
+        data-testid="next-line"
+        onClick={onPress}
+        className="pointer-events-auto flex min-h-11 w-full max-w-[520px] items-center gap-2 rounded-xl border-2 border-accent bg-surface px-3 py-1 text-left text-secondary text-ink shadow-float active:bg-tint"
+      >
+        <TopicDot topicId={occurrence.task?.topic_id} />
+        <span className="min-w-0 flex-1">
+          <span className="font-semibold">
+            Дальше: {day ? `${day} ` : ''}в {minutesToTime(startOf(occurrence)!)}
+          </span>
+          <span className="block truncate text-ink2">{titleOf(occurrence)}</span>
+        </span>
+        <Arrow size={20} className="shrink-0 text-accent" aria-hidden />
+      </button>
+    </div>
+  )
+}
 
 const around = (date: string, step: number): [string, string, string] => [addDays(date, -step), date, addDays(date, step)]
 
@@ -98,6 +143,26 @@ export function DaysPane(props: DaysPaneProps) {
   const ready = dates.every(data.loaded)
   const scrollKey = `${jump}:${span}:${scale.hourPx}`
   const scrolled = useRef({ key: '', ready: false })
+  const short = useShort()
+  const todayNext = dates.includes(today) ? soonest(timedByDate.get(today) ?? none, now) : undefined
+  const tomorrow = addDays(today, 1)
+  const later = !todayNext && span === 1 && selected === today && ready ? soonest(timedByDate.get(tomorrow) ?? none, -1) : undefined
+  const [below, setBelow] = useState(false)
+  const check = () => {
+    const node = scroller.current
+    const start = todayNext ? startOf(todayNext)! : null
+    setBelow(!!node && start !== null && TOP_PAD_PX + topOf(scale, start) + scale.linePx > node.scrollTop + node.clientHeight)
+  }
+  const latestCheck = useRef(check)
+  latestCheck.current = check
+  useLayoutEffect(check)
+  useEffect(() => {
+    const node = scroller.current
+    if (!node) return
+    const observer = new ResizeObserver(() => latestCheck.current())
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
 
   useLayoutEffect(() => {
     const node = scroller.current
@@ -108,34 +173,74 @@ export function DaysPane(props: DaysPaneProps) {
     if (again && dates.includes(today)) return
     const starts = dates.flatMap((date) => (timedByDate.get(date) ?? []).map((o) => startOf(o)!))
     const focus = dates.includes(today) ? now : starts.length > 0 ? Math.min(...starts) : EARLY_MINUTES
-    node.scrollTop = Math.max(0, topOf(scale, Math.max(0, focus - LEAD_MINUTES)) - scale.linePx / 2 - 2)
+    const lead = todayNext ? leadFor(now, startOf(todayNext)!, (node.clientHeight / scale.hourPx) * 60) : LEAD_MINUTES
+    node.scrollTop = scrollFor(scale, wholeLabel(scale, focus - lead))
+    latestCheck.current()
   }, [scrollKey, ready])
 
-  const factsOf = (date: string) => dayFacts(date, today, byDate.get(date) ?? [], data.summaries.get(date), data.summarised(date), features)
+  const factsOf = (date: string) => dayFacts(byDate.get(date) ?? [], data.summaries.get(date), data.summarised(date), features)
   const marker = drag.lifted ? drag.lifted.start : dates.includes(today) ? now : null
   const quiet = ready && !draft && !drag.lifted && dates.every((date) => (timedByDate.get(date) ?? []).length === 0)
   const weekStart = startOfWeekISO(selected)
 
-  return (
-    <div className="flex min-h-0 grow flex-col">
-      {span === 1 && (
-        <div ref={weeks} className="touch-pan-y select-none border-b border-hairline bg-surface">
-          <Pages anchors={around(weekStart, 7)}>
+  const aside = short && span === 1
+  const untimed = (
+    <div className="shrink-0 border-b border-hairline bg-surface">
+      {span === 1 ? (
+        <Pages anchors={around(selected, span)}>
+          {({ anchor, live }) => (
+            <UntimedStrip
+              date={anchor}
+              facts={factsOf(anchor)}
+              live={live}
+              rows={aside ? SIDE_ROWS : 1}
+              onOpen={onOpen}
+              onComplete={props.onComplete}
+              onRecords={props.onRecords}
+              onDay={props.onDay}
+            />
+          )}
+        </Pages>
+      ) : (
+        <div className="flex">
+          <span className="shrink-0" style={{ width: scale.gutterPx }} />
+          <Pages anchors={around(selected, span)} className="min-w-0 flex-1">
             {({ anchor, live }) => (
-              <WeekStrip
-                anchor={anchor}
-                selected={selected}
-                today={today}
-                byDate={byDate}
-                summaries={data.summaries}
-                live={live}
-                onSelect={(date) => (date === selected ? props.onDay(date) : onSelect(date))}
-              />
+              <div className="flex h-full">
+                {daysFrom(anchor, span).map((date) => (
+                  <UntimedColumn key={date} date={date} facts={factsOf(date)} live={live} onDay={props.onDay} />
+                ))}
+              </div>
             )}
           </Pages>
         </div>
       )}
-      <div ref={surface} className="flex min-h-0 grow touch-pan-y select-none flex-col">
+    </div>
+  )
+
+  return (
+    <div className={cn('flex min-h-0 grow', aside ? 'flex-row' : 'flex-col')}>
+      <div className={cn('shrink-0', aside && 'flex w-64 flex-col overflow-y-auto border-r border-hairline bg-surface', span !== 1 && 'hidden')}>
+        <div ref={weeks} className="shrink-0 touch-pan-y select-none border-b border-hairline bg-surface">
+          {span === 1 && (
+            <Pages anchors={around(weekStart, 7)}>
+              {({ anchor, live }) => (
+                <WeekStrip
+                  anchor={anchor}
+                  selected={selected}
+                  today={today}
+                  byDate={byDate}
+                  summaries={data.summaries}
+                  live={live}
+                  onSelect={(date) => (date === selected ? props.onDay(date) : onSelect(date))}
+                />
+              )}
+            </Pages>
+          )}
+        </div>
+        {aside && untimed}
+      </div>
+      <div ref={surface} className="flex min-h-0 min-w-0 grow touch-pan-y select-none flex-col">
         {span === 3 && (
           <div className="flex bg-surface">
             <span className="shrink-0" style={{ width: scale.gutterPx }} />
@@ -150,36 +255,7 @@ export function DaysPane(props: DaysPaneProps) {
             </Pages>
           </div>
         )}
-        <div className="border-b border-hairline bg-surface">
-          {span === 1 ? (
-            <Pages anchors={around(selected, span)}>
-              {({ anchor, live }) => (
-                <UntimedStrip
-                  date={anchor}
-                  facts={factsOf(anchor)}
-                  live={live}
-                  onOpen={onOpen}
-                  onComplete={props.onComplete}
-                  onRecords={props.onRecords}
-                  onDay={props.onDay}
-                />
-              )}
-            </Pages>
-          ) : (
-            <div className="flex">
-              <span className="shrink-0" style={{ width: scale.gutterPx }} />
-              <Pages anchors={around(selected, span)} className="min-w-0 flex-1">
-                {({ anchor, live }) => (
-                  <div className="flex h-full">
-                    {daysFrom(anchor, span).map((date) => (
-                      <UntimedColumn key={date} date={date} facts={factsOf(date)} live={live} onDay={props.onDay} />
-                    ))}
-                  </div>
-                )}
-              </Pages>
-            </div>
-          )}
-        </div>
+        {!aside && untimed}
         {data.resource.error && (!ready || online) && (
           <div className="px-3 py-2">
             <Notice testid={ready ? 'stale-notice' : 'load-error'} actionLabel="Повторить" onAction={() => void data.resource.refetch()}>
@@ -193,8 +269,9 @@ export function DaysPane(props: DaysPaneProps) {
             data-testid="time-scroll"
             className="absolute inset-0 touch-pan-y overflow-y-auto overscroll-contain"
             style={{ WebkitTouchCallout: 'none' }}
+            onScroll={check}
           >
-            <div data-testid="time-grid" className="flex pb-3">
+            <div data-testid="time-grid" className={cn('flex', below || later ? 'pb-16' : 'pb-3')} style={{ paddingTop: TOP_PAD_PX }}>
               <HourGutter scale={scale} marker={marker} moving={drag.lifted !== null} />
               <Pages anchors={around(selected, span)} className="min-w-0 flex-1">
                 {({ anchor, live }) => (
@@ -222,7 +299,11 @@ export function DaysPane(props: DaysPaneProps) {
               </Pages>
             </div>
           </div>
-          {quiet && (
+          {below && todayNext && (
+            <NextLine occurrence={todayNext} onPress={() => scroller.current && (scroller.current.scrollTop = scrollFor(scale, startOf(todayNext)! - LEAD_MINUTES))} />
+          )}
+          {later && !below && <NextLine occurrence={later} day="завтра" onPress={() => onSelect(tomorrow)} />}
+          {quiet && !below && !later && (
             <p className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-4">
               <span data-testid="grid-hint" className="rounded-full bg-ink/85 px-3 py-1.5 text-center text-secondary text-white">
                 Нажмите на время, чтобы добавить

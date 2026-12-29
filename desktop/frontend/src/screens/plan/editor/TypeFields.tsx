@@ -9,7 +9,7 @@ interface TypeFieldsProps {
 
 const TYPES: { value: TaskType; label: string; testid: string }[] = [
   { value: 'todo', label: 'Дело', testid: 'type-todo' },
-  { value: 'goal', label: 'Цель по времени', testid: 'type-goal' },
+  { value: 'goal', label: 'Цель на день', testid: 'type-goal' },
   { value: 'event', label: 'Событие', testid: 'type-event' },
 ]
 

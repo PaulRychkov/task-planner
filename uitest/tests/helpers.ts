@@ -69,6 +69,7 @@ export async function openPlan(page: Page, tab: 'calendar' | 'tasks' = 'calendar
   const already = page.getByTestId(tab === 'calendar' ? 'calendar-header' : 'tasks-pane')
   await expect(control.or(already).first()).toBeVisible()
   if ((await control.count()) > 0) await control.click()
+  else if (tab === 'calendar' && (await page.getByTestId('tasks-pane').count()) > 0) await page.getByTestId('view-day').click()
 }
 
 const SHOT_MAX_HEIGHT = 3200

@@ -9,6 +9,7 @@ interface State<T> {
 }
 
 interface Entry {
+  key: string
   state: State<unknown>
   load: () => Promise<unknown>
   listeners: Set<() => void>
@@ -37,6 +38,7 @@ const refreshers = new Set<() => void>()
 const idleState: State<unknown> = { data: undefined, error: null, loading: false, refreshing: false }
 
 const idleEntry: Entry = {
+  key: '',
   state: idleState,
   load: () => Promise.resolve(undefined),
   listeners: new Set(),
@@ -47,8 +49,39 @@ const idleEntry: Entry = {
   snapshot: () => idleState,
 }
 
-function createEntry(): Entry {
+export interface Held {
+  changedAt: number
+  loadedAt: number
+}
+
+let held: Held = { changedAt: 0, loadedAt: 0 }
+const heldListeners = new Set<() => void>()
+
+function changedAtOf(item: unknown): number {
+  const record = item as { updated_at?: string; created_at?: string; task?: { updated_at?: string } } | null
+  return Date.parse(record?.updated_at ?? record?.task?.updated_at ?? record?.created_at ?? '') || 0
+}
+
+function keep(key: string, data: unknown): void {
+  if (key === 'link') return
+  const items = Array.isArray(data) ? data : []
+  const changedAt = items.reduce<number>((latest, item) => Math.max(latest, changedAtOf(item)), held.changedAt)
+  held = { changedAt, loadedAt: Date.now() }
+  heldListeners.forEach((listener) => listener())
+}
+
+const watchHeld = (listener: () => void) => {
+  heldListeners.add(listener)
+  return () => {
+    heldListeners.delete(listener)
+  }
+}
+
+export const useHeld = (): Held => useSyncExternalStore(watchHeld, () => held)
+
+function createEntry(key: string): Entry {
   const entry: Entry = {
+    key,
     state: { data: undefined, error: null, loading: true, refreshing: false },
     load: () => Promise.resolve(undefined),
     listeners: new Set(),
@@ -77,7 +110,10 @@ async function fetchEntry(entry: Entry): Promise<void> {
   setState(entry, { ...entry.state, loading: first, refreshing: !first })
   try {
     const data = await entry.load()
-    if (turn === entry.turn) setState(entry, { data, error: null, loading: false, refreshing: false })
+    if (turn === entry.turn) {
+      keep(entry.key, data)
+      setState(entry, { data, error: null, loading: false, refreshing: false })
+    }
   } catch (error) {
     if (turn === entry.turn) setState(entry, { ...entry.state, error: errorText(error), loading: false, refreshing: false })
   } finally {
@@ -103,7 +139,7 @@ export function invalidate(): void {
 export function useResource<T>(key: string | null, load: () => Promise<T>): Resource<T> {
   let entry = idleEntry
   if (key !== null) {
-    entry = entries.get(key) ?? createEntry()
+    entry = entries.get(key) ?? createEntry(key)
     entries.set(key, entry)
     entry.load = load
   }

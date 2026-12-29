@@ -78,7 +78,7 @@ export function HourColumn({ date, today, now, items, scale, compact, live, load
         <span
           data-testid={live ? 'now-line' : undefined}
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 h-0.5 bg-ink"
+          className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-ink"
           style={{ top: topOf(scale, now) - 1 }}
         />
       )}

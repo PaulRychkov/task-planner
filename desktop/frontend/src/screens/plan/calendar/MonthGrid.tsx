@@ -1,3 +1,4 @@
+import { useTopicTone } from '../../../data/topicTones'
 import { WEEKDAYS_SHORT, fromISO, sameMonth } from '../../../lib/dates'
 import { isOpen, timeLabel, titleOf } from '../../../lib/occurrences'
 import type { Occurrence } from '../../../types'
@@ -17,15 +18,23 @@ interface MonthGridProps {
 
 const MAX_LINES = 3
 
-function workoutLines(summary?: DaySummary): { key: string; text: string; closed: boolean }[] {
+interface Line {
+  key: string
+  text: string
+  closed: boolean
+  topicId?: string | null
+}
+
+function workoutLines(summary?: DaySummary): Line[] {
   const done = summary?.workouts ?? []
   if (done.length === 0) return []
   return [{ key: 'workouts', text: 'Спорт', closed: true }]
 }
 
 function Lines({ items, summary }: { items: Occurrence[]; summary?: DaySummary }) {
-  const lines = [
-    ...notable(items).map((o) => ({ key: o.id, text: `${timeLabel(o)} ${titleOf(o)}`.trim(), closed: !isOpen(o) })),
+  const toneOf = useTopicTone()
+  const lines: Line[] = [
+    ...notable(items).map((o) => ({ key: o.id, text: `${timeLabel(o)} ${titleOf(o)}`.trim(), closed: !isOpen(o), topicId: o.task?.topic_id })),
     ...workoutLines(summary),
   ]
   const shown = lines.slice(0, MAX_LINES)
@@ -34,7 +43,8 @@ function Lines({ items, summary }: { items: Occurrence[]; summary?: DaySummary }
       {shown.map((line) => (
         <span
           key={line.key}
-          className={cn('truncate rounded-md px-1.5 py-0.5 text-left text-caption', line.closed ? 'bg-fill text-ink2' : 'bg-tint text-ink')}
+          className={cn('truncate rounded-md border-l-[3px] px-1.5 py-0.5 text-left text-caption', line.closed ? 'border-slate-300 bg-fill text-ink2' : 'border-bright bg-tint text-ink')}
+          style={line.topicId ? { borderLeftColor: toneOf(line.topicId).solid, backgroundColor: line.closed ? undefined : toneOf(line.topicId).tint } : undefined}
         >
           {line.text}
         </span>

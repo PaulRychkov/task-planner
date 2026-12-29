@@ -18,7 +18,7 @@ const TITLES: Record<GroupKey, string> = {
   overdue: 'Просрочено',
   today: 'Сегодня',
   soon: 'Скоро',
-  goals: 'Цели по времени',
+  goals: 'Цели на день',
   schedule: 'Распорядок',
   later: 'Позже',
   done: 'Завершены',
