@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { ChevronDown, ClockAlert } from 'lucide-react'
 import { dayShort, daysBetween, minutesToTime } from '../../lib/dates'
 import { duration } from '../../lib/format'
-import { titleOf, topicLabel } from '../../lib/occurrences'
+import { counted } from '../../data/dayChanges'
+import { aboutOf, titleOf } from '../../lib/occurrences'
 import type { Occurrence } from '../../types'
 import { List, Mark, Row, Section, cn } from '../../ui'
 import { NowCard } from './NowCard'
@@ -24,7 +25,7 @@ interface DayListProps {
 }
 
 function valueText(entry: Entry, today: string): string {
-  if (entry.occurrence.status === 'skipped') return 'пропущено'
+  if (entry.occurrence.status === 'skipped') return entry.occurrence.moved_note ?? 'пропущено'
   if (entry.goal) return `${entry.goal.done} / ${entry.goal.target} мин`
   if (entry.overdue) return daysBetween(today, entry.occurrence.date) === -1 ? 'Вчера' : dayShort(entry.occurrence.date)
   if (entry.until !== undefined) return `идёт до ${minutesToTime(entry.until % MINUTES_IN_DAY)}`
@@ -68,7 +69,7 @@ export function DayList({ groups, effort, today, now, actions, selected, overdue
         muted={entry.closed}
         selected={selected === occurrence.id}
         title={<span className="line-clamp-2">{titleOf(occurrence)}</span>}
-        secondary={topicLabel(occurrence.task)}
+        secondary={aboutOf(occurrence)}
         value={<Value entry={entry} today={today} />}
         prefix={<DoneButton goal={goal} occurrence={occurrence} onComplete={() => actions.complete(occurrence)} busy={actions.busy} />}
         onPress={() => onOpen(occurrence)}
@@ -84,6 +85,7 @@ export function DayList({ groups, effort, today, now, actions, selected, overdue
     )
 
   const left = effort.target - effort.done
+  const finished = closed.filter((entry) => counted(entry.occurrence)).length
 
   return (
     <div data-testid="day-list">
@@ -107,7 +109,7 @@ export function DayList({ groups, effort, today, now, actions, selected, overdue
             testid="closed-toggle"
             muted
             expanded={unfolded}
-            title={`Сделано ${closed.length}`}
+            title={finished > 0 ? `Сделано ${finished}` : `Перенесено ${closed.length}`}
             prefix={
               <Mark>
                 <ChevronDown size={22} aria-hidden className={cn('text-muted transition-transform', unfolded && 'rotate-180')} />

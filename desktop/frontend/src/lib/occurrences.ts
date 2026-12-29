@@ -52,6 +52,8 @@ export function topicLabel(task: Task | null | undefined): string | undefined {
   return name
 }
 
+export const aboutOf = (o: Occurrence): string | undefined => [o.day_change?.note, topicLabel(o.task)].filter(Boolean).join(' · ') || undefined
+
 export function byDayOrder(a: Occurrence, b: Occurrence): number {
   const ta = startOf(a) ?? 24 * 60
   const tb = startOf(b) ?? 24 * 60

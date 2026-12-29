@@ -1,13 +1,30 @@
+import { useMemo } from 'react'
 import { api } from '../api'
+import { useToday } from '../lib/useToday'
 import { wellness, type Meal, type Program, type Workout } from '../wellness'
+import { applyDayChanges, visibleTasks } from './dayChanges'
 import { useResource } from './resource'
 
 export const useTopics = () => useResource('topics', () => api.listTopics(true))
 
-export const useTasks = () => useResource('tasks', () => api.listTasks())
+const useEveryTask = () => useResource('tasks', () => api.listTasks())
 
-export const useOccurrences = (from: string, to: string) =>
-  useResource(`occurrences:${from}:${to}`, () => api.listOccurrences(from, to))
+export function useTasks() {
+  const tasks = useEveryTask()
+  const data = useMemo(() => tasks.data && visibleTasks(tasks.data), [tasks.data])
+  return { ...tasks, data }
+}
+
+export function useOccurrences(from: string, to: string) {
+  const occurrences = useResource(`occurrences:${from}:${to}`, () => api.listOccurrences(from, to))
+  const tasks = useEveryTask()
+  const today = useToday()
+  const data = useMemo(
+    () => occurrences.data && applyDayChanges(occurrences.data, tasks.data ?? [], today),
+    [occurrences.data, tasks.data, today],
+  )
+  return { ...occurrences, data }
+}
 
 export const useDays = (from: string, to: string, enabled = true) =>
   useResource(enabled ? `days:${from}:${to}` : null, () => wellness.days(from, to))

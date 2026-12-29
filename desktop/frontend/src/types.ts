@@ -70,6 +70,8 @@ export interface Occurrence {
   completed_at: string | null
   rescheduled_to: string | null
   task?: Task | null
+  moved_note?: string
+  day_change?: { word: string; note: string }
 }
 
 export interface TaskInput {

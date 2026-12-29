@@ -1,5 +1,6 @@
 import { capital, splitLabel } from '../../../../components/wellness/blocks'
 import type { FeatureSwitches } from '../../../../features'
+import { counted } from '../../../../data/dayChanges'
 import { duration } from '../../../../lib/format'
 import { goalMinutes, isGoal, isOpen, isTimed } from '../../../../lib/occurrences'
 import type { Occurrence } from '../../../../types'
@@ -40,7 +41,7 @@ const firstWord = (title: string): string => {
 const onlyNumbered = (title: string): boolean => /^день\s*\d+$/i.test(title.trim())
 
 function goalFacts(items: Occurrence[]): GoalFacts | null {
-  const goals = items.filter(isGoal)
+  const goals = items.filter((o) => isGoal(o) && counted(o))
   if (goals.length === 0) return null
   const total = goals.filter((o) => o.status !== 'skipped').reduce((sum, o) => sum + goalMinutes(o), 0)
   const done = goals.every((o) => !isOpen(o))

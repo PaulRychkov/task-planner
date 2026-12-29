@@ -23,6 +23,7 @@ function Facts({ occurrence, today }: { occurrence: Occurrence; today: string })
   const time = timeRange(occurrence)
   const lines = [
     `${relativeDay(occurrence.date, today)}${time ? `, ${time}` : ''}`,
+    occurrence.day_change?.note ?? occurrence.moved_note,
     topicLabel(task),
     task ? describeRecurrence(task) : undefined,
   ].filter(Boolean)

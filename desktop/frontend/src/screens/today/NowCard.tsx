@@ -1,7 +1,7 @@
 import { minutesToTime } from '../../lib/dates'
 import type { ScheduleItem } from '../../lib/dayPlan'
 import { duration } from '../../lib/format'
-import { titleOf, topicLabel } from '../../lib/occurrences'
+import { aboutOf, titleOf } from '../../lib/occurrences'
 import { Progress, cn } from '../../ui'
 import { DoneButton } from './OccurrenceRow'
 import type { Lead } from './dayGroups'
@@ -24,7 +24,7 @@ export function NowCard({ lead, next, now, selected, busy, onOpen, onComplete }:
   const title = titleOf(occurrence)
   const range = block ? `${minutesToTime(start)}–${minutesToTime(end % MINUTES_IN_DAY)}` : minutesToTime(start)
   const heading = going ? `Сейчас · до ${minutesToTime(end % MINUTES_IN_DAY)}` : `Дальше · через ${duration(start - now)}`
-  const facts = [going ? `осталось ${duration(end - now)}` : range, topicLabel(occurrence.task)].filter(Boolean).join(' · ')
+  const facts = [going ? `осталось ${duration(end - now)}` : range, aboutOf(occurrence)].filter(Boolean).join(' · ')
   const soft = going ? 'text-white/90' : 'text-ink2'
   return (
     <section

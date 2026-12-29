@@ -1,6 +1,7 @@
 import type { DayPlan } from '../../lib/dayPlan'
 import { duration } from '../../lib/format'
-import { isOpen, titleOf, topicLabel } from '../../lib/occurrences'
+import { counted } from '../../data/dayChanges'
+import { aboutOf, isOpen, titleOf } from '../../lib/occurrences'
 import type { Occurrence } from '../../types'
 import { List, Row, Section } from '../../ui'
 import { GoalRow, RowValue } from './DayRows'
@@ -43,7 +44,7 @@ export function DayView({ plan, date, today, now, actions, onOpen, quiet }: DayV
         </Section>
       )}
       {plan.tasks.length > 0 && (
-        <Section compact={quiet} title="Дела" testid="day-tasks" action={<Note testid="tasks-note">{`${closedTasks} из ${plan.tasks.length} выполнено`}</Note>}>
+        <Section compact={quiet} title="Дела" testid="day-tasks" action={<Note testid="tasks-note">{`${closedTasks} из ${plan.tasks.filter(counted).length} выполнено`}</Note>}>
           <List>
             {plan.tasks.map((o) => (
               <Row
@@ -51,9 +52,9 @@ export function DayView({ plan, date, today, now, actions, onOpen, quiet }: DayV
                 testid="occurrence-row"
                 even
                 title={<span className="line-clamp-2">{titleOf(o)}</span>}
-                secondary={topicLabel(o.task)}
+                secondary={aboutOf(o)}
                 muted={!isOpen(o)}
-                value={o.status === 'skipped' ? <RowValue tone="text-muted">пропущено</RowValue> : undefined}
+                value={o.status === 'skipped' ? <RowValue tone="text-muted">{o.moved_note ?? 'пропущено'}</RowValue> : undefined}
                 prefix={<DoneButton occurrence={o} onComplete={() => actions.complete(o)} busy={actions.busy} />}
                 onPress={() => onOpen(o)}
               />

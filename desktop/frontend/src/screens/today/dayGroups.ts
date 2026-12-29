@@ -1,4 +1,5 @@
 import type { DayPlan, ScheduleItem } from '../../lib/dayPlan'
+import { counted } from '../../data/dayChanges'
 import { isOpen } from '../../lib/occurrences'
 import type { Occurrence } from '../../types'
 import type { Goal } from './OccurrenceRow'
@@ -73,7 +74,7 @@ export function groupDay(plan: DayPlan): DayGroups {
     closed: entries.filter((entry) => entry.closed),
     all,
     first,
-    total: all.length,
+    total: all.filter(counted).length,
     done: entries.filter((entry) => entry.occurrence.status === 'completed' || isReached(entry)).length,
   }
 }

@@ -98,6 +98,8 @@ function Block({ occurrence, placed, scale, compact, past, current, lifted, live
   const range = rangeText(start, length)
   const title = titleOf(occurrence)
   const sides = compact ? 'inset-x-1' : 'inset-x-1.5'
+  const note = occurrence.day_change?.note
+  const mark = occurrence.day_change?.word ?? occurrence.moved_note
   const solid = !isRoutine(occurrence) && (tone === 'open' || tone === 'now')
   const faint = solid ? 'text-white/90' : 'text-ink2'
   const textStyle = placed.textShare < 1 ? { maxWidth: `${placed.textShare * 100}%` } : undefined
@@ -117,7 +119,7 @@ function Block({ occurrence, placed, scale, compact, past, current, lifted, live
       data-short={height < TOUCH_PX || undefined}
       data-state={tone}
       tabIndex={live ? undefined : -1}
-      aria-label={`${title}, ${range}${STATE_WORD[tone]}`}
+      aria-label={`${title}, ${range}${occurrence.moved_note ? `, ${occurrence.moved_note}` : STATE_WORD[tone]}${note ? `, ${note}` : ''}`}
       onClick={() => onOpen(occurrence)}
       onPointerDown={onPress ? (event) => onPress(event, occurrence) : undefined}
       onContextMenu={(event) => event.preventDefault()}
@@ -137,6 +139,7 @@ function Block({ occurrence, placed, scale, compact, past, current, lifted, live
             <span className={cn('flex shrink-0 flex-wrap overflow-hidden whitespace-nowrap text-caption tabular-nums', faint)} style={{ ...textStyle, height: scale.linePx }}>
               <span>{minutesToTime(start)}</span>
               <span>{range.slice(minutesToTime(start).length)}</span>
+              {mark && <span className="ml-1.5">{mark}</span>}
             </span>
           </span>
         ) : (

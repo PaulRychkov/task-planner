@@ -1,3 +1,4 @@
+import { counted } from '../../data/dayChanges'
 import { addDays } from '../../lib/dates'
 import { isPastOpen } from '../../lib/occurrences'
 import { buildTopicTree, flattenTopicTree, type TopicNode } from '../../lib/tree'
@@ -28,7 +29,7 @@ export function dayStats(occurrences: Occurrence[], dates: string[], today: stri
     const row = rows.get(o.date)
     if (!row) continue
     if (o.status === 'completed') row.completed++
-    else if (o.status === 'skipped') row.skipped++
+    else if (o.status === 'skipped') row.skipped += Number(counted(o))
     else if (o.status === 'missed' || isPastOpen(o, today)) row.missed++
   }
   return [...rows.values()]
