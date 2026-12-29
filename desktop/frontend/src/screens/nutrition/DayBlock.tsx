@@ -1,7 +1,7 @@
 import { clock, num } from '../../wellness'
 import type { Meal, Nutrients, Overview, RecordRow } from '../../wellness'
 import { Panel } from '../../components/wellness/blocks'
-import { Empty, List, Progress, Row, Section } from '../../ui'
+import { Empty, List, Mark, Progress, Row, Section } from '../../ui'
 import { Facts } from './Facts'
 import { MacroColumns } from './MacroBars'
 import { HEADLINE, kindTitle, macroShort, modeLine } from './nutritionText'
@@ -20,8 +20,8 @@ function sumOf(meals: RecordRow<Meal>[], key: string): number {
 
 function Hero({ eaten, target }: { eaten: number; target: number }) {
   const left = Math.round(target - eaten)
-  let title = eaten === 0 ? 'Ничего не записано' : `Съедено ${num(eaten)} ккал`
-  if (target > 0) title = left >= 0 ? `Осталось ${num(left)} ккал` : `Выше нормы на ${num(-left)} ккал`
+  let title = eaten === 0 ? 'Ничего не записано' : `Съедено ${num(eaten)}\u00a0ккал`
+  if (target > 0) title = left >= 0 ? `Осталось ${num(left)}\u00a0ккал` : `Выше нормы на ${num(-left)}\u00a0ккал`
   let secondary = ''
   if (target > 0) secondary = eaten === 0 ? `Норма на день ${num(target)} ккал` : `Съедено ${num(eaten)} из ${num(target)} ккал`
   return (
@@ -67,7 +67,13 @@ export function DayBlock({ meals, overview, onOpen }: DayBlockProps) {
                   key={m.id}
                   testid="meal-card"
                   wrap
-                  leading={m.data.photo ? <img src={m.data.photo} alt="" className="h-10 w-10 rounded-lg object-cover" /> : undefined}
+                  prefix={
+                    m.data.photo ? (
+                      <Mark>
+                        <img src={m.data.photo} alt="" className="h-10 w-10 rounded-lg object-cover" />
+                      </Mark>
+                    ) : undefined
+                  }
                   title={m.data.title}
                   secondary={<Facts items={[m.at ? clock(m.at) : '', kindTitle(m.data.kind), macroShort(m.data.total)]} />}
                   value={<span className="tabular-nums text-ink2">{num(m.data.total.kcal)} ккал</span>}

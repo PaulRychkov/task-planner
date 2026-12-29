@@ -11,7 +11,7 @@ interface PanelProps {
 
 export function Panel({ children, className, testid }: PanelProps) {
   return (
-    <section data-testid={testid} className={cn('rounded-2xl border border-hairline bg-surface p-4 md:rounded-xl', className)}>
+    <section data-testid={testid} className={cn('rounded-2xl bg-surface shadow-card md:border md:border-hairline md:shadow-none p-4 md:rounded-xl', className)}>
       {children}
     </section>
   )

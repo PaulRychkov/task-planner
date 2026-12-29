@@ -30,7 +30,7 @@ interface ItemFieldsProps {
 export function ItemFields({ item, onChange, onRemove }: ItemFieldsProps) {
   const [open, setOpen] = useState(false)
   return (
-    <li data-testid="meal-item" className="relative px-4 py-3 after:absolute after:bottom-0 after:left-4 after:right-0 after:h-px after:bg-hairline last:after:hidden">
+    <li data-testid="meal-item" className="relative px-4 py-3 after:absolute after:bottom-0 after:left-4 after:right-4 after:h-px after:bg-hairline last:after:hidden">
       <div className="flex items-center gap-1">
         <TextInput
           aria-label="Продукт"

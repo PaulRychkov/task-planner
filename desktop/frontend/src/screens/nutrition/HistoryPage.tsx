@@ -39,7 +39,7 @@ function DayCard({ date, today, all, part, target, onOpen }: DayCardProps) {
   const eaten = kcalOf(all)
   const title = date ? relativeDay(date, today) : 'Без даты'
   return (
-    <section data-testid="history-day" className="overflow-hidden rounded-2xl border border-hairline bg-surface md:rounded-xl">
+    <section data-testid="history-day" className="overflow-hidden rounded-2xl bg-surface shadow-card md:border md:border-hairline md:shadow-none md:rounded-xl">
       <div className="px-4 pb-1 pt-3">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="min-w-0 truncate text-section font-semibold">{title}</h2>

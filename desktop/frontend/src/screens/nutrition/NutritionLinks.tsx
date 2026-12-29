@@ -35,17 +35,17 @@ export function NutritionLinks({ diet, dishes, composition, onOpen }: NutritionL
   if (!desktop) {
     return (
       <Section testid="nutrition-links">
-        <ul className="flex flex-wrap gap-2">
+        <ul className="grid grid-flow-col auto-cols-fr rounded-2xl bg-surface shadow-card">
           {items.map((item) => (
-            <li key={item.page}>
+            <li key={item.page} className="min-w-0">
               <button
                 type="button"
                 data-testid={item.testid}
                 onClick={() => onOpen(item.page)}
-                className="inline-flex min-h-control items-center gap-2 rounded-xl border border-hairline bg-surface px-4 text-body text-ink transition-colors active:bg-tint"
+                className="flex h-16 w-full flex-col items-center justify-center gap-1 rounded-2xl text-caption font-medium text-ink transition-colors active:bg-tint"
               >
-                <item.icon size={20} className="shrink-0 text-accent" aria-hidden />
-                {item.short}
+                <item.icon size={22} className="shrink-0 text-accent" aria-hidden />
+                <span className="max-w-full truncate">{item.short}</span>
               </button>
             </li>
           ))}

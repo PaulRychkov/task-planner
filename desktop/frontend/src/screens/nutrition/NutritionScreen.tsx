@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useDayOverview, useMealsOn } from '../../data/queries'
 import type { FeatureSwitches } from '../../features'
 import { addDays, daysBetween, dayMonth, relativeDay, todayISO } from '../../lib/dates'
 import { useToday } from '../../lib/useToday'
 import { Columns } from '../../shell/Columns'
 import { Screen } from '../../shell/Screen'
-import { Await, Button, IconButton } from '../../ui'
+import { AddAction, Await, IconButton, useDesktop } from '../../ui'
 import type { DishView, FoodItem, Meal, RecordRow } from '../../wellness'
 import { CompositionPage } from './CompositionPage'
 import { DayBlock } from './DayBlock'
@@ -52,6 +52,7 @@ export default function NutritionScreen({ features }: { features: FeatureSwitche
   const meals = useMealsOn(date)
   const overview = useDayOverview(date)
   const micro = features.on('nutrition.micro')
+  const desktop = useDesktop()
 
   const add = () => setEditing({ date })
   const openDay = (day: string) => {
@@ -64,14 +65,7 @@ export default function NutritionScreen({ features }: { features: FeatureSwitche
       testid="nutrition-view"
       title="Питание"
       width="wide"
-      actions={
-        <>
-          <IconButton icon={Plus} label="Добавить еду" tone="tonal" className="md:hidden" onClick={add} data-testid="meal-add-phone" />
-          <Button variant="primary" icon={Plus} className="hidden md:inline-flex" onClick={add} data-testid="meal-add">
-            Добавить еду
-          </Button>
-        </>
-      }
+      actions={<AddAction label="Добавить еду" onClick={add} testid={desktop ? 'meal-add' : 'meal-add-phone'} />}
     >
       <Columns
         side={

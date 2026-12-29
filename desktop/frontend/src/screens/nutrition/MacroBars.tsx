@@ -23,10 +23,8 @@ export function MacroColumns({ lines, targets }: { lines: MacroLine[]; targets: 
         return (
           <div key={line.key} data-testid={`macro-${line.key}`} className="min-w-0">
             <p className="text-caption text-muted">{line.title}</p>
-            <p className="mt-0.5 break-words text-secondary tabular-nums">
-              <span className="font-semibold text-ink">{eatenOf(line)}</span>
-              <span className="text-muted">{target > 0 ? ` из ${targetOf(line, target)}` : ` ${line.unit}`}</span>
-            </p>
+            <p className="mt-0.5 break-words text-body font-semibold tabular-nums text-ink">{eatenOf(line)}</p>
+            <p className="break-words text-caption tabular-nums text-muted">{target > 0 ? `из ${targetOf(line, target)}` : line.unit}</p>
             <div className="mt-1.5">
               <Progress value={line.value} target={target} thin label={line.title} />
             </div>
