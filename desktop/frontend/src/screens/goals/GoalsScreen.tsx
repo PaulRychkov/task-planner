@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Plus } from 'lucide-react'
 import { useGoals } from '../../data/queries'
 import type { FeatureSwitches } from '../../features'
 import { goalsLabel } from '../../shell/navItems'
 import { Screen } from '../../shell/Screen'
-import { Await, Button, IconButton } from '../../ui'
+import { AddAction, Await, useDesktop } from '../../ui'
 import type { GoalView } from '../../wellness'
 import BodySection from './BodySection'
 import GoalEditor from './GoalEditor'
@@ -17,6 +16,7 @@ interface GoalsScreenProps {
 }
 
 export default function GoalsScreen({ features, onBack }: GoalsScreenProps) {
+  const desktop = useDesktop()
   const withGoals = features.on('goals')
   const withBody = features.on('body')
   const goals = useGoals(withGoals)
@@ -41,16 +41,7 @@ export default function GoalsScreen({ features, onBack }: GoalsScreenProps) {
       title={goalsLabel(features)}
       width="wide"
       onBack={onBack}
-      actions={
-        withGoals ? (
-          <>
-            <IconButton icon={Plus} label="Новая цель" tone="tonal" className="md:hidden" onClick={() => setEditing({})} data-testid="goal-add-fab" />
-            <Button variant="primary" icon={Plus} className="hidden md:inline-flex" onClick={() => setEditing({})} data-testid="goal-add">
-              Новая цель
-            </Button>
-          </>
-        ) : undefined
-      }
+      actions={withGoals ? <AddAction label="Новая цель" onClick={() => setEditing({})} testid={desktop ? 'goal-add' : 'goal-add-fab'} /> : undefined}
     >
       {withGoals && withBody ? (
         <div className="flex flex-col gap-6 min-[1100px]:grid min-[1100px]:grid-cols-[minmax(0,1fr)_340px] min-[1100px]:items-start min-[1100px]:gap-8">

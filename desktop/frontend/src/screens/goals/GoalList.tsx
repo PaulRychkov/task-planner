@@ -13,7 +13,7 @@ function GoalCard({ view, onOpen }: { view: GoalView; onOpen: (view: GoalView) =
   const figures = figuresOf(g)
   const note = active ? deadlineOf(view) || STATUS_TEXT.active : [STATUS_TEXT[g.status], areaTitle(g.area)].join(' · ')
   return (
-    <li data-testid="goal-card" className="rounded-2xl border border-hairline bg-surface md:rounded-xl">
+    <li data-testid="goal-card" className="rounded-2xl bg-surface shadow-card md:border md:border-hairline md:shadow-none md:rounded-xl">
       <button
         type="button"
         onClick={() => onOpen(view)}
@@ -59,7 +59,7 @@ export function GoalList({ goals, onOpen }: GoalListProps) {
     <>
       <Section title="Цели" count={active.length || undefined} testid="goals-section">
         {active.length === 0 ? (
-          <div className="rounded-2xl border border-hairline bg-surface md:rounded-xl">
+          <div className="rounded-2xl bg-surface shadow-card md:border md:border-hairline md:shadow-none md:rounded-xl">
             <Empty testid="goals-empty" title="Целей пока нет">
               Добавьте цель кнопкой или скажите боту: он запишет.
             </Empty>

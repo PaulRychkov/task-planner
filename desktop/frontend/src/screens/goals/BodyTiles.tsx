@@ -76,7 +76,7 @@ export function BodyTiles({ body, onExpense }: { body: BodySummary; onExpense: (
         <div
           key={tile.key}
           data-testid={tile.testid}
-          className={cn('min-w-0 rounded-xl border border-hairline bg-surface', lone && i === tiles.length - 1 && 'col-span-2')}
+          className={cn('min-w-0 rounded-2xl bg-surface shadow-card md:rounded-xl md:border md:border-hairline md:shadow-none', lone && i === tiles.length - 1 && 'col-span-2')}
         >
           {tile.onPress ? (
             <button
