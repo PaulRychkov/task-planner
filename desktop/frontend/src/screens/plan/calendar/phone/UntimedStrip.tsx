@@ -47,12 +47,12 @@ const WORKOUT: Record<WorkoutFacts['state'], string> = {
   planned: 'border border-bright bg-surface text-ink',
 }
 
-function TaskChip({ occurrence, live, onOpen, onComplete }: { occurrence: Occurrence; live: boolean; onOpen: () => void; onComplete: () => void }) {
+function TaskChip({ occurrence, live, wrap, onOpen, onComplete }: { occurrence: Occurrence; live: boolean; wrap: boolean; onOpen: () => void; onComplete: () => void }) {
   const completed = occurrence.status === 'completed'
   const open = isOpen(occurrence)
   return (
-    <span className="flex h-11 min-w-0 max-w-[220px] items-center">
-      <span className="flex h-8 min-w-0 items-center rounded-xl border border-hairline bg-surface">
+    <span className={cn('flex min-h-11 min-w-0 items-center', wrap ? 'max-w-full py-1.5' : 'max-w-[220px]')}>
+      <span className={cn('flex min-w-0 items-center rounded-xl border border-hairline bg-surface', wrap ? 'min-h-8' : 'h-8')}>
         <button
           type="button"
           data-testid={live ? 'occurrence-done' : undefined}
@@ -60,26 +60,26 @@ function TaskChip({ occurrence, live, onOpen, onComplete }: { occurrence: Occurr
           aria-pressed={completed}
           disabled={!(open || completed)}
           onClick={onComplete}
-          className="flex h-11 w-11 shrink-0 items-center justify-center"
+          className={cn('flex h-11 w-11 shrink-0 items-center justify-center', wrap && '-my-1.5')}
         >
           <span className={cn('flex h-5 w-5 items-center justify-center rounded-full border-2', completed ? 'border-accent bg-accent text-white' : open ? 'border-muted' : 'border-hairline')}>
             {completed && <Check size={14} strokeWidth={3} aria-hidden />}
           </span>
         </button>
-        <button type="button" onClick={onOpen} data-testid={live ? 'strip-task' : undefined} className="-ml-1.5 flex h-11 min-w-11 items-center gap-1.5 pr-2 text-left">
+        <button type="button" onClick={onOpen} data-testid={live ? 'strip-task' : undefined} className={cn('-ml-1.5 flex min-h-11 min-w-11 items-center gap-1.5 pr-2 text-left', wrap && '-my-1.5 py-1.5')}>
           <TopicDot topicId={occurrence.task?.topic_id} />
-          <span className={cn('truncate text-[calc(13px*var(--fs,1))]', !open && 'text-muted line-through')}>{titleOf(occurrence)}</span>
+          <span className={cn('text-[calc(13px*var(--fs,1))]', wrap ? 'line-clamp-2 break-words leading-tight' : 'truncate', !open && 'text-muted line-through')}>{titleOf(occurrence)}</span>
         </button>
       </span>
     </span>
   )
 }
 
-function chipsOf({ date, facts, onOpen, onComplete, onRecords, onDay }: Omit<UntimedStripProps, 'live' | 'rows'>): Chip[] {
+function chipsOf({ date, facts, rows = 1, onOpen, onComplete, onRecords, onDay }: Omit<UntimedStripProps, 'live'>): Chip[] {
   const chips: Chip[] = facts.tasks.map((o) => ({
     key: o.id,
     pinned: false,
-    node: (live) => <TaskChip occurrence={o} live={live} onOpen={() => onOpen(o)} onComplete={() => onComplete(o)} />,
+    node: (live) => <TaskChip occurrence={o} live={live} wrap={rows > 1} onOpen={() => onOpen(o)} onComplete={() => onComplete(o)} />,
   }))
   const goals = facts.goals
   if (goals) {

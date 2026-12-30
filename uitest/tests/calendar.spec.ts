@@ -603,3 +603,13 @@ test('at 130% text size on a narrow phone the day chips keep to one row and a mo
   }
 })
 
+
+test('sideways the column beside the hours shows a long task title whole', async ({ page, request }) => {
+  await page.setViewportSize({ width: 844, height: 390 })
+  await seedTask(request, { title: 'Купить продукты на следующую неделю' })
+  await open(page)
+  const title = page.getByTestId('untimed-strip').getByTestId('strip-task').getByText('Купить продукты на следующую неделю')
+  await expect(title).toBeVisible()
+  expect(await title.evaluate((node) => Math.max(node.scrollWidth - node.clientWidth, node.scrollHeight - node.clientHeight))).toBeLessThanOrEqual(1)
+  await shot(page, 'calendar-side-long-title')
+})
