@@ -60,7 +60,7 @@ export default function TopicsScreen({ onBack }: { onBack?: () => void }) {
       testid="topics-screen"
       title="Темы"
       onBack={onBack}
-      actions={<AddAction label="Добавить тему" onClick={add} testid={desktop ? 'topic-add' : 'topic-add-fab'} />}
+      actions={topics.data?.length === 0 ? undefined : <AddAction label="Добавить тему" onClick={add} testid={desktop ? 'topic-add' : 'topic-add-fab'} />}
     >
       <Await resource={topics}>
         {(all) =>

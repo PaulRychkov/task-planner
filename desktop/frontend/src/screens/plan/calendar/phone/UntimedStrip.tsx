@@ -47,11 +47,11 @@ const WORKOUT: Record<WorkoutFacts['state'], string> = {
   planned: 'border border-bright bg-surface text-ink',
 }
 
-function TaskChip({ occurrence, live, wrap, onOpen, onComplete }: { occurrence: Occurrence; live: boolean; wrap: boolean; onOpen: () => void; onComplete: () => void }) {
+function TaskChip({ occurrence, live, wrap, alone, onOpen, onComplete }: { occurrence: Occurrence; live: boolean; wrap: boolean; alone: boolean; onOpen: () => void; onComplete: () => void }) {
   const completed = occurrence.status === 'completed'
   const open = isOpen(occurrence)
   return (
-    <span className={cn('flex min-h-11 min-w-0 items-center', wrap ? 'max-w-full py-1.5' : 'max-w-[220px]')}>
+    <span className={cn('flex min-h-11 min-w-0 items-center', wrap ? 'max-w-full py-1.5' : alone ? 'max-w-full' : 'max-w-[220px]')}>
       <span className={cn('flex min-w-0 items-center rounded-xl border border-hairline bg-surface', wrap ? 'min-h-8' : 'h-8')}>
         <button
           type="button"
@@ -76,10 +76,11 @@ function TaskChip({ occurrence, live, wrap, onOpen, onComplete }: { occurrence: 
 }
 
 function chipsOf({ date, facts, rows = 1, onOpen, onComplete, onRecords, onDay }: Omit<UntimedStripProps, 'live'>): Chip[] {
+  const alone = facts.tasks.length === 1 && !facts.goals && !facts.food && !facts.workout
   const chips: Chip[] = facts.tasks.map((o) => ({
     key: o.id,
     pinned: false,
-    node: (live) => <TaskChip occurrence={o} live={live} wrap={rows > 1} onOpen={() => onOpen(o)} onComplete={() => onComplete(o)} />,
+    node: (live) => <TaskChip occurrence={o} live={live} wrap={rows > 1} alone={alone} onOpen={() => onOpen(o)} onComplete={() => onComplete(o)} />,
   }))
   const goals = facts.goals
   if (goals) {
