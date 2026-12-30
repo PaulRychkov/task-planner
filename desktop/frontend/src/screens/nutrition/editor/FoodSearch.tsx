@@ -82,7 +82,7 @@ export function FoodSearch({ onPick, onFail, placeholder = 'Найти прод�
       )}
       {found.length === 0 && searched !== '' && (
         <p data-testid="food-none" className="mt-2 text-secondary text-muted">
-          Такого продукта в таблице нет. Добавьте его вручную.
+          Такого продукта в таблице нет. Добавь его вручную.
         </p>
       )}
     </div>

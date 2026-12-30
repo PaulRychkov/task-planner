@@ -15,7 +15,7 @@ export function FoodTablePage({ onPick, onClose }: FoodTablePageProps) {
     <Page title="Таблица продуктов" onClose={onClose} testid="food-table-page">
       <div className="space-y-4">
         {error && <Notice testid="form-error">{error}</Notice>}
-        <p className="text-body text-muted">Введите название, чтобы увидеть калории и белки, жиры и углеводы в 100 г. Нажмите на продукт, чтобы записать его в приём пищи.</p>
+        <p className="text-body text-muted">Введи название, чтобы увидеть калории и белки, жиры и углеводы в 100 г. Нажми на продукт, чтобы записать его в приём пищи.</p>
         <FoodSearch onPick={(food) => onPick(itemOfFood(food))} onFail={setError} placeholder="Например, гречка или творог" />
       </div>
     </Page>

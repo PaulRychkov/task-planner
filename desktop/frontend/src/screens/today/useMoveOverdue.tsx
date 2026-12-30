@@ -58,7 +58,7 @@ export function useMoveOverdue(items: Occurrence[], today: string, actions: Occu
           </li>
         ))}
       </ul>
-      {stay > 0 && <p className="text-muted">Ещё {stay} перенести нельзя: отметьте или пропустите.</p>}
+      {stay > 0 && <p className="text-muted">Ещё {stay} перенести нельзя: отметь или пропусти.</p>}
     </Dialog>
   ) : null
   return { button, dialog }

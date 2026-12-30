@@ -36,7 +36,7 @@ function MicroRows({ total, defs }: { total: Nutrients; defs: NutrientDef[] }) {
 
 function verdictText(sent: MealVerdict | undefined): string {
   if (sent) return 'Бот пересчитывает порции, новые числа появятся здесь.'
-  return 'Граммы оценены на глаз. Сравните с тем, что было на тарелке, и бот пересчитает.'
+  return 'Граммы оценены на глаз. Сравни с тем, что было на тарелке, и бот пересчитает.'
 }
 
 function VerdictCard({ id, sent }: { id: string; sent: MealVerdict | undefined }) {

@@ -62,7 +62,7 @@ test('a topic cannot become its own descendant and an empty name is explained', 
   expect(options.map((o) => o.trim())).toEqual(['Верхний уровень'])
   await page.getByTestId('topic-name').fill('')
   await page.getByTestId('topic-save').click()
-  await expect(page.getByTestId('topic-editor')).toContainText('Введите название')
+  await expect(page.getByTestId('topic-editor')).toContainText('Введи название')
 })
 
 test('unsaved changes in the topic sheet are not lost silently', async ({ page, request }) => {

@@ -57,7 +57,7 @@ export default function PlanScreen({ features }: { features: FeatureSwitches }) 
         />
       ) : (
         <>
-          <PlanHeader title="Задачи" view="list" onView={show} action={add} />
+          <PlanHeader title="План" view="list" onView={show} action={add} />
           <OfflineLine />
           <div className={cn('px-4 pb-6', short ? 'pt-2' : 'pt-3')}>{tasks}</div>
         </>

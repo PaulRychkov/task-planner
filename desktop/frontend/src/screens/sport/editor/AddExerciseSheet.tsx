@@ -46,7 +46,7 @@ export function AddExerciseSheet({ group, known, chosen, weights, onToggle, onAd
     >
       {known && known.exercises.length > 0 && (
         <>
-          <p className="px-4 pb-2 pt-1 text-secondary text-muted md:px-6">Отметьте то, что делали. Подходы и веса зададите в тренировке.</p>
+          <p className="px-4 pb-2 pt-1 text-secondary text-muted md:px-6">Отметь то, что было. Подходы и веса задашь в тренировке.</p>
           <List flush>
             {known.exercises.map((e) => {
               const on = chosen.has(e.name.toLowerCase())

@@ -41,7 +41,7 @@ export function ProgramsPage({ onEdit, onClose }: ProgramsPageProps) {
         {(list) =>
           list.length === 0 ? (
             <Empty testid="programs-empty" title="Программы пока нет">
-              Создайте программу: дни, группы мышц и подходы. По ней приложение подскажет тренировку на сегодня.
+              Создай программу: дни, группы мышц и подходы. По ней приложение подскажет тренировку на сегодня.
             </Empty>
           ) : (
             <div>

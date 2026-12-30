@@ -58,7 +58,7 @@ export function DayBlock({ meals, overview, onOpen }: DayBlockProps) {
         <Section title="Приёмы пищи" count={ordered.length || undefined} testid="meals-section">
           {ordered.length === 0 ? (
             <Empty testid="meals-empty" title="Ничего не записано">
-              Запишите еду, пришлите фото или напишите боту.
+              Запиши еду, пришли фото или напиши боту.
             </Empty>
           ) : (
             <List testid="meal-list">

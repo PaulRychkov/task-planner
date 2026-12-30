@@ -102,7 +102,7 @@ export function TasksPane({ onEdit }: TasksPaneProps) {
             )}
             {groups.length === 0 && (
               <Empty testid="tasks-empty" title={all.length === 0 ? 'Задач пока нет' : 'Ничего не найдено'}>
-                {all.length === 0 ? 'Добавьте первую задачу кнопкой «Добавить».' : 'Измените запрос или выберите другую тему.'}
+                {all.length === 0 ? 'Добавь первую задачу кнопкой «Добавить».' : 'Измени запрос или выбери другую тему.'}
               </Empty>
             )}
           </>

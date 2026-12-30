@@ -29,7 +29,7 @@ export function WeekStrip({ anchor, selected, today, byDate, summaries, live, on
             data-testid={live ? `cell-${date}` : undefined}
             data-state={mark}
             tabIndex={live ? undefined : -1}
-            aria-label={isSelected ? `${dayLabel(date, items)}. Нажмите ещё раз, чтобы открыть записи дня` : dayLabel(date, items)}
+            aria-label={isSelected ? `${dayLabel(date, items)}. Нажми ещё раз, чтобы открыть записи дня` : dayLabel(date, items)}
             aria-pressed={isSelected}
             aria-current={isToday ? 'date' : undefined}
             onClick={() => onSelect(date)}

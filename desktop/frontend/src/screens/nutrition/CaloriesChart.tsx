@@ -57,7 +57,7 @@ export function CaloriesChart({ overview, onPick }: { overview: Overview; onPick
         <p className="mt-2 text-secondary text-muted">
           {target > 0 && `Пунктир — норма, ${num(target)} ккал. `}
           {partial && 'Серые столбцы — день записан не полностью. '}
-          Нажмите на столбец, чтобы открыть день.
+          Нажми на столбец, чтобы открыть день.
         </p>
       </Panel>
     </Section>

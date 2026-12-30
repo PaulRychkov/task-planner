@@ -61,7 +61,7 @@ test('an empty title is explained next to the field and the button stays availab
   await openNew(page)
   const save = page.getByTestId('task-save')
   await save.click()
-  await expect(page.getByTestId('task-editor')).toContainText('Введите название')
+  await expect(page.getByTestId('task-editor')).toContainText('Введи название')
   await expect(save).toBeEnabled()
   expect(await taskCount(request)).toBe(0)
   await page.getByTestId('task-title').fill('Теперь с названием')

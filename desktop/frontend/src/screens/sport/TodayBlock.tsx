@@ -121,7 +121,7 @@ export function TodayBlock({ today, next, doneToday, weights, onOpen }: TodayBlo
   return (
     <section data-testid="sport-no-program" className={PLAIN_CARD}>
       <h2 className="text-title font-semibold">Программы пока нет</h2>
-      <p className="mt-1 text-body text-muted">Запишите тренировку или создайте программу: по ней здесь появится план на сегодня.</p>
+      <p className="mt-1 text-body text-muted">Запиши тренировку или создай программу: по ней здесь появится план на сегодня.</p>
     </section>
   )
 }

@@ -105,7 +105,7 @@ export default function StatsScreen({ onBack }: { onBack?: () => void }) {
             <Section title="По темам" className="mt-6" testid="stats-topics">
               {byTopic.length === 0 ? (
                 <div className="rounded-2xl bg-surface shadow-card md:border md:border-hairline md:shadow-none md:rounded-xl">
-                  <Empty title="Пока нечего показать">Когда вы выполните задачи с темами, они появятся здесь.</Empty>
+                  <Empty title="Пока нечего показать">Здесь появятся выполненные задачи с темами.</Empty>
                 </div>
               ) : (
                 <List>

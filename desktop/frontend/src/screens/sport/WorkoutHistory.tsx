@@ -34,7 +34,7 @@ export function WorkoutHistory({ workouts, weights, onOpen }: WorkoutHistoryProp
       )}
       {list.length === 0 ? (
         <Empty testid="history-empty" title="Тренировок пока нет">
-          Запишите первую тренировку или расскажите о ней боту.
+          Запиши первую тренировку или расскажи о ней боту.
         </Empty>
       ) : (
         <List>

@@ -171,7 +171,7 @@ export default function WorkoutEditor({ date, record, planned, weights, onClose,
         </section>
         {draft.groups.length === 0 ? (
           <p data-testid="groups-empty" className="py-6 text-center text-body text-muted">
-            Групп пока нет. Добавьте группу мышц, которую тренировали.
+            Групп пока нет. Добавь группу мышц из этой тренировки.
           </p>
         ) : (
           <ul data-testid="group-list" className="space-y-3">

@@ -69,10 +69,10 @@ function wholeLabel(scale: GridScale, minutes: number): number {
 const soonest = (items: Occurrence[], after: number): Occurrence | undefined =>
   items.filter((o) => isOpen(o) && startOf(o)! > after).sort((a, b) => startOf(a)! - startOf(b)!)[0]
 
-function NextLine({ occurrence, day, onPress }: { occurrence: Occurrence; day?: string; onPress: () => void }) {
+function NextLine({ occurrence, day, left, onPress }: { occurrence: Occurrence; day?: string; left: number; onPress: () => void }) {
   const Arrow = day ? ChevronRight : ChevronDown
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center px-3">
+    <div className="pointer-events-none absolute bottom-2 right-0 z-20 flex justify-center px-2" style={{ left }}>
       <button
         type="button"
         data-testid="next-line"
@@ -300,13 +300,13 @@ export function DaysPane(props: DaysPaneProps) {
             </div>
           </div>
           {below && todayNext && (
-            <NextLine occurrence={todayNext} onPress={() => scroller.current && (scroller.current.scrollTop = scrollFor(scale, startOf(todayNext)! - LEAD_MINUTES))} />
+            <NextLine occurrence={todayNext} left={scale.gutterPx} onPress={() => scroller.current && (scroller.current.scrollTop = scrollFor(scale, startOf(todayNext)! - LEAD_MINUTES))} />
           )}
-          {later && !below && <NextLine occurrence={later} day="завтра" onPress={() => onSelect(tomorrow)} />}
+          {later && !below && <NextLine occurrence={later} day="завтра" left={scale.gutterPx} onPress={() => onSelect(tomorrow)} />}
           {quiet && !below && !later && (
             <p className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-4">
               <span data-testid="grid-hint" className="rounded-full bg-ink/85 px-3 py-1.5 text-center text-secondary text-white">
-                Нажмите на время, чтобы добавить
+                Нажми на время, чтобы добавить
               </span>
             </p>
           )}

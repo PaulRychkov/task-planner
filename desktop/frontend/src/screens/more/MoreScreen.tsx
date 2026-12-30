@@ -43,11 +43,10 @@ export default function MoreScreen({ features }: { features: FeatureSwitches }) 
   const problems = usePhoneChecks().filter(needsAttention).length
   const done = week.data?.filter((o) => o.status === 'completed').length ?? 0
   const living = topics.data?.filter((t) => !t.is_archived) ?? []
-  const names = buildTopicTree(living)
-    .slice(0, NAMED_TOPICS)
-    .map((node) => node.topic.name)
+  const roots = buildTopicTree(living).map((node) => node.topic.name)
+  const names = roots.length > NAMED_TOPICS ? `${roots.slice(0, NAMED_TOPICS).join(', ')} и ещё ${roots.length - NAMED_TOPICS}` : roots.join(', ')
   const topicsNote: ReactNode =
-    living.length === 0 ? 'Группы для задач' : [count(living.length, 'тема', 'темы', 'тем'), ...(names.length > 0 ? [names.join(', ')] : [])].join(' · ')
+    living.length === 0 ? 'Группы для задач' : [count(living.length, 'тема', 'темы', 'тем'), names].filter(Boolean).join(' · ')
   const settingsNote: ReactNode = problems > 0 ? <span className="text-ink">Требует внимания: {problems}</span> : 'Разделы, бот и приложение'
 
   return (

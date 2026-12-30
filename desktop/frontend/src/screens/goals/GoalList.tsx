@@ -62,7 +62,7 @@ export function GoalList({ goals, onOpen, action }: GoalListProps & { action?: R
         {active.length === 0 ? (
           <div className="rounded-2xl bg-surface shadow-card md:border md:border-hairline md:shadow-none md:rounded-xl">
             <Empty testid="goals-empty" title="Целей пока нет">
-              Добавьте цель кнопкой «{action ? 'Новая цель' : 'Добавить цель'}» или скажите боту: он запишет.
+              Добавь цель кнопкой «{action ? 'Новая цель' : 'Добавить цель'}» или скажи боту: он запишет.
             </Empty>
           </div>
         ) : (

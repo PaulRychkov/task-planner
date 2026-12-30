@@ -99,7 +99,7 @@ export function FeatureRows({ features }: { features: FeatureSwitches }) {
                 <FeatureSwitch
                   key={feature.key}
                   feature={feature}
-                  secondary={blocked ? `Сначала включите раздел «${parent.title}»` : feature.about}
+                  secondary={blocked ? `Сначала включи раздел «${parent.title}»` : feature.about}
                   disabled={blocked}
                   onChange={(on) => features.change(feature.key, on)}
                 />

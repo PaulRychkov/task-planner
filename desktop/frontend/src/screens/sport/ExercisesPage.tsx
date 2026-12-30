@@ -25,7 +25,7 @@ export function ExercisesPage({ onClose }: { onClose: () => void }) {
           if (withLast.length === 0 && !summary.data?.last.some(hasFigures)) {
             return (
               <Empty testid="exercises-empty" title="Весов пока нет">
-                Запишите упражнения с весом и повторами в тренировке: здесь останется последний и лучший результат по каждому.
+                Запиши упражнения с весом и повторами в тренировке: здесь останется последний и лучший результат по каждому.
               </Empty>
             )
           }

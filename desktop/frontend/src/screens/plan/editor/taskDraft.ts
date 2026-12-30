@@ -142,15 +142,15 @@ function paramsOf(draft: TaskDraft): RecurrenceParams | null {
 
 export function validateDraft(draft: TaskDraft): DraftErrors {
   const errors: DraftErrors = {}
-  if (!draft.title.trim()) errors.title = 'Введите название'
-  if (!draft.date) errors.date = 'Укажите дату'
-  if (draft.kind === 'days_of_week' && draft.weekdays.length === 0) errors.weekdays = 'Выберите хотя бы один день'
-  if (draft.kind === 'spaced_repetition' && intervalsOf(draft).length === 0) errors.scheme = 'Укажите дни через запятую, например 0, 1, 3, 7'
+  if (!draft.title.trim()) errors.title = 'Введи название'
+  if (!draft.date) errors.date = 'Укажи дату'
+  if (draft.kind === 'days_of_week' && draft.weekdays.length === 0) errors.weekdays = 'Выбери хотя бы один день'
+  if (draft.kind === 'spaced_repetition' && intervalsOf(draft).length === 0) errors.scheme = 'Укажи дни через запятую, например 0, 1, 3, 7'
   if (draft.kind === 'monthly' && draft.dayOfMonth) {
     const day = Number(draft.dayOfMonth)
     if (!Number.isInteger(day) || day < 1 || day > 31) errors.dayOfMonth = 'Число от 1 до 31'
   }
-  if (draft.type === 'event' && timeToMinutes(draft.time) === null) errors.time = 'Укажите время'
+  if (draft.type === 'event' && timeToMinutes(draft.time) === null) errors.time = 'Укажи время'
   return errors
 }
 

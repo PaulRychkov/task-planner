@@ -42,7 +42,7 @@ export function TopicEditor({ topic, topics, onClose }: TopicEditorProps) {
 
   const save = async () => {
     if (!draft.name.trim()) {
-      setError('Введите название')
+      setError('Введи название')
       return
     }
     const input = { name: draft.name.trim(), parent_id: draft.parentId || null, description: draft.description.trim() || null }

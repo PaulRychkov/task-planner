@@ -151,7 +151,7 @@ export default function ProgramEditor({ record, onClose, onSaved }: ProgramEdito
           />
           {!byWeekday && (
             <div className="mt-2">
-              <p className="text-secondary text-muted">{weekdays.length === 0 ? 'Тренировки в любой день недели. Выберите дни, чтобы ограничить.' : 'Тренировки только в выбранные дни'}</p>
+              <p className="text-secondary text-muted">{weekdays.length === 0 ? 'Тренировки в любой день недели. Выбери дни, чтобы ограничить.' : 'Тренировки только в выбранные дни'}</p>
               <div className="flex flex-wrap gap-1">
                 {WEEKDAYS_SHORT.map((w, i) => (
                   <Chip key={w} on={weekdays.includes(i + 1)} onClick={() => toggleWeekday(i + 1)}>

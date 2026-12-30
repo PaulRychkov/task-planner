@@ -55,7 +55,7 @@ export function HourColumn({ date, today, now, items, scale, compact, live, load
     <div
       data-testid={live ? `time-column-${date}` : undefined}
       role="group"
-      aria-label={onSlot ? `${dayMonth(date)}. Нажмите на время, чтобы добавить событие` : dayMonth(date)}
+      aria-label={onSlot ? `${dayMonth(date)}. Нажми на время, чтобы добавить событие` : dayMonth(date)}
       onClick={slot}
       className={cn('relative min-w-0 flex-1 border-l border-hairline', onSlot && 'cursor-pointer')}
       style={{
@@ -78,7 +78,7 @@ export function HourColumn({ date, today, now, items, scale, compact, live, load
         <span
           data-testid={live ? 'now-line' : undefined}
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-ink"
+          className="pointer-events-none absolute inset-x-0 h-0.5 bg-ink"
           style={{ top: topOf(scale, now) - 1 }}
         />
       )}

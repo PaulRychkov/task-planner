@@ -52,7 +52,7 @@ export default function TodayScreen({ features }: { features: FeatureSwitches })
       />
       {groups.total === 0 && (
         <Empty testid="today-empty" title="На сегодня ничего нет">
-          Добавьте задачу или отдохните.
+          Добавь задачу или отдохни.
         </Empty>
       )}
     </div>

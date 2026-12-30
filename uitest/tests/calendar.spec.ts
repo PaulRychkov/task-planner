@@ -117,7 +117,7 @@ test('the grid opens at the current time today and at the first event on another
 
 test('a tap on an empty time shows a draft and opens a new event there, and closing removes it', async ({ page }) => {
   await open(page)
-  await expect(page.getByTestId('grid-hint')).toContainText('Нажмите на время')
+  await expect(page.getByTestId('grid-hint')).toContainText('Нажми на время')
   await expect(page.getByTestId('untimed-strip')).toHaveCount(0)
   await page.getByTestId('time-scroll').evaluate((node) => (node.scrollTop = 14 * (node.scrollHeight / 24)))
   const col = (await column(page).boundingBox())!

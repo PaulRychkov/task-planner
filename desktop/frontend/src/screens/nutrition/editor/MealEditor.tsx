@@ -119,7 +119,7 @@ export default function MealEditor({ date, record, preset, seed, onClose, onSave
               Продукт вручную
             </Button>
             {!empty && quickDishes}
-            {empty && <p className="text-secondary text-muted">Добавьте хотя бы один продукт, чтобы сохранить.</p>}
+            {empty && <p className="text-secondary text-muted">Добавь хотя бы один продукт, чтобы сохранить.</p>}
             <p className="text-secondary text-muted">Быстрее всего прислать фото или написать словами в чат бота: он сам разберёт продукты, граммы и состав.</p>
           </div>
         </Section>
